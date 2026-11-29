@@ -1,4 +1,4 @@
-﻿r"""Generates the resource and behaviour packs for the Genshin Instruments port.
+r"""Generates the resource and behaviour packs for the Genshin Instruments port.
 
 Usage:  python tools/build_packs.py [java-assets-dir]
 Default source: E:\Github\Genshin-Instruments-src\src\main\resources\assets\genshinstrument

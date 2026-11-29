@@ -1,4 +1,4 @@
-﻿// Client-only instrument screen.
+// Client-only instrument screen.
 //
 // Borrows a vanilla CommonDialogInfoScreen for focus and mouse capture (no form
 // id, no server round trip), never lets that dialog paint itself, and draws the

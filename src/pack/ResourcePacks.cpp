@@ -1,4 +1,4 @@
-﻿#include "pack/ResourcePacks.h"
+#include "pack/ResourcePacks.h"
 
 #ifdef LL_PLAT_C
 
