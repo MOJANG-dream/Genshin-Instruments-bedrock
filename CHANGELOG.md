@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.5
+
+资源包与声音的第二轮修复：
+
+- 之前只把包复制到 `Users\Shared\games\com.mojang\development_*`，但游戏客户端实际读取的是
+  `Users\<xuid>\games\com.mojang`。现在会枚举 `Users` 下的每个 profile，把资源包/行为包同时放进
+  `resource_packs`、`development_resource_packs`（行为包的对应两个目录亦然）。
+- 声音默认改回本机播放（`playLocally = true`，零延迟），服务端转发的「包括自己」默认关闭
+  （`relayToSelf = false`），避免双声；两个开关都可以在 `config.json` 里改。
+- 诊断日志增加包目录路径、仓库是否认识本资源包，以及每个音符的播放/转发记录（都以 `[gi]` 开头）。
+
 ## 0.1.4
 
 声音与贴图：资源包现在真的会被游戏加载。

@@ -91,6 +91,7 @@ void relayNote(::Player& player, gi::InstrumentDef const& def, int cell, int tra
     }
     ::PacketSender& sender = minecraft->mPacketSender;
 
+    int sent = 0;
     level->forEachPlayer([&](::Player& other) {
         if (&other == &player && !config.relayToSelf) {
             return true;
@@ -104,9 +105,11 @@ void relayNote(::Player& player, gi::InstrumentDef const& def, int cell, int tra
         float const dz  = pos.z - origin.z;
         if (dx * dx + dy * dy + dz * dz <= radius2) {
             sender.sendToClient(other.getNetworkIdentifier(), sound, ::SubClientId::PrimaryClient);
+            ++sent;
         }
         return true;
     });
+    diag("note: pushed " + sound.mName.get() + " to " + std::to_string(sent) + " player(s)");
 }
 
 // --- packet handlers ---------------------------------------------------------
@@ -144,6 +147,10 @@ public:
         if (packet.mCell < 0 || packet.mCell >= gi::cellsOf(*def)) {
             return;
         }
+        diag(
+            "note: received " + gi::soundNameFor(*def, packet.mCell, modConfig().useStereo) + " cell "
+            + std::to_string(packet.mCell)
+        );
         relayNote(*player, *def, packet.mCell, packet.mTransposeOctaves, packet.mVolume);
     }
 };

@@ -1,4 +1,4 @@
-#include "pack/ResourcePacks.h"
+﻿#include "pack/ResourcePacks.h"
 
 #ifdef LL_PLAT_C
 
@@ -41,7 +41,7 @@ void diag(std::string_view what) {
 // without touching the world settings, which is exactly what a mod-bundled pack
 // needs: the composed stack alone leaves the icons and the sound events unknown
 // to the client until a world is reloaded with the pack enabled by hand.
-bool copyIntoDevelopmentFolder(std::filesystem::path const& from, std::string const& folder) {
+bool copyPackFolder(std::filesystem::path const& from, std::string const& folder) {
     if (folder.empty() || !std::filesystem::is_directory(from)) {
         return false;
     }
@@ -57,6 +57,47 @@ bool copyIntoDevelopmentFolder(std::filesystem::path const& from, std::string co
     }
     diag("packs: copied " + from.string() + " -> " + target.string());
     return true;
+}
+
+// The repository hands out the pack folders under Users\Shared, but the game
+// reads the client's packs from the profile it signed in with
+// (Users\<xuid>\games\com.mojang). Mirroring the pack into every profile that has
+// a com.mojang folder makes it show up wherever the launcher logs in.
+std::filesystem::path usersRootOf(std::string const& anyPackPath) {
+    std::filesystem::path path{anyPackPath};
+    if (path.empty()) {
+        return {};
+    }
+
+    // <...>/Users/<profile>/games/com.mojang/<a pack folder>
+    auto const users = path.parent_path().parent_path().parent_path().parent_path();
+    if (users.empty() || users.filename() != "Users") {
+        return {};
+    }
+    return users;
+}
+
+void copyIntoProfiles(
+    std::filesystem::path const& from,
+    std::filesystem::path const& users,
+    char const*                  folderName
+) {
+    if (users.empty()) {
+        return;
+    }
+
+    std::error_code ec;
+    for (auto const& entry : std::filesystem::directory_iterator{users, ec}) {
+        if (!entry.is_directory(ec)) {
+            continue;
+        }
+
+        auto const root = entry.path() / "games" / "com.mojang";
+        if (!std::filesystem::is_directory(root, ec)) {
+            continue;
+        }
+        copyPackFolder(from, (root / folderName).string());
+    }
 }
 
 LL_TYPE_INSTANCE_HOOK(
@@ -125,18 +166,48 @@ bool install() {
     // const, and its explicit conversion operator is the const-friendly way in.
     auto const& devResources = repo->getDevelopmentResourcePacksPath();
     auto const& devBehavior  = repo->getDevelopmentBehaviorPacksPath();
-    changed |= copyIntoDevelopmentFolder(
+    auto const  devResourcesString = std::string{static_cast<std::string const&>(devResources)};
+    changed |= copyPackFolder(
         packs / "RP" / "genshin_instruments",
         std::string{static_cast<std::string const&>(devResources)}
     );
-    changed |= copyIntoDevelopmentFolder(
+    changed |= copyPackFolder(
         packs / "BP" / "genshin_instruments",
         std::string{static_cast<std::string const&>(devBehavior)}
     );
+    // Also drop a copy into the ordinary pack folders: even if the development
+    // folders are ignored by this build, the pack then shows up in the in-game
+    // pack list where it can be enabled by hand.
+    changed |= copyPackFolder(
+        packs / "RP" / "genshin_instruments",
+        std::string{static_cast<std::string const&>(repo->getResourcePacksPath())}
+    );
+    changed |= copyPackFolder(
+        packs / "BP" / "genshin_instruments",
+        std::string{static_cast<std::string const&>(repo->getBehaviorPacksPath())}
+    );
+
+    // Mirror into every signed-in profile as well: the repository paths above all
+    // live under Users\Shared, while the running client reads
+    // Users\<xuid>\games\com.mojang.
+    auto const users = usersRootOf(devResourcesString);
+    if (!users.empty()) {
+        copyIntoProfiles(packs / "RP" / "genshin_instruments", users, "development_resource_packs");
+        copyIntoProfiles(packs / "RP" / "genshin_instruments", users, "resource_packs");
+        copyIntoProfiles(packs / "BP" / "genshin_instruments", users, "development_behavior_packs");
+        copyIntoProfiles(packs / "BP" / "genshin_instruments", users, "behavior_packs");
+        changed = true;
+    }
+
     if (changed) {
         repo->refreshPacks();
         diag("packs: refreshed the pack list");
     }
+
+    auto probe = repo->getResourcePackForPackId(PackIdVersion::fromString(kResourcePackIdVersion));
+    diag(probe ? "packs: repository knows the resource pack" : "packs: repository does NOT know the resource pack");
+    diag("packs: user dir = " + users.string());
+    diag("packs: resource dir = " + std::string{static_cast<std::string const&>(repo->getResourcePacksPath())});
 
     ComposeFullStackHook::hook();
     return true;

@@ -52,6 +52,13 @@ float noteVolume(float volumeScale) {
 void playNote(InstrumentDef const& def, int cell, int transposeOctaves, float volumeScale) {
     auto const& config = modConfig();
     float const volume = noteVolume(volumeScale);
+    auto const  name   = gi::soundNameFor(def, cell, config.useStereo);
+    auto const  pitch  = gi::pitchFor(def, cell, transposeOctaves);
+
+    diag(
+        "play: " + name + " cell " + std::to_string(cell) + " local=" + (config.playLocally ? "1" : "0")
+        + " relay=" + (config.relayToNearby ? "1" : "0")
+    );
 
     if (config.playLocally) {
         auto client = ll::service::bedrock::getClientInstance();
@@ -61,8 +68,6 @@ void playNote(InstrumentDef const& def, int cell, int transposeOctaves, float vo
             // playUI takes the three values directly; PlaySoundOptions cannot be
             // copied across the module boundary (its ServerSoundHandle member is
             // not exported), so the struct overload is unusable from a mod.
-            auto const name   = gi::soundNameFor(def, cell, config.useStereo);
-            auto const pitch  = gi::pitchFor(def, cell, transposeOctaves);
             auto       engine = client->getSoundEngine();
             uint64 const handle = engine->playUI(name, volume, pitch);
             diag(noteLine(name, volume, pitch, handle));
