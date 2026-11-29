@@ -21,13 +21,14 @@ no third-party client is needed.
 | `ukulele` | Ukulele | 21 |
 | `djem_djem_drum` | Djem Djem Drum | 8 |
 
-Item and pack names are localised in both English and Chinese through the pack's
-`texts/en_US.lang` and `texts/zh_CN.lang`.
+Item, pack and on-screen text follow the game language: Chinese for a Chinese game, English for
+every other language, through the pack's `texts/en_US.lang` and `texts/zh_CN.lang`.
 
 ## Controls
 
 - `V` opens the default instrument, `B` cycles instruments (both rebindable in `config.json`)
-- Right-clicking an instrument item opens the same screen (the behaviour pack must be enabled in the world)
+- Right-clicking an instrument item opens the same screen. The mod lists the resource and behaviour
+  packs in every existing world on start-up, so no manual pack selection is needed
 - Grid keys: column 1 `Z X C V B N M`, column 2 `A S D F G H J`, column 3 `Q W E R T Y U`
 - `Shift` / `Alt` transpose octaves live, `Tab` switches instrument, `Esc` closes
 - Left-click a key; hold and drag for a glissando

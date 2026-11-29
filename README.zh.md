@@ -20,13 +20,14 @@
 | `ukulele` | 悠可琴 | 21 |
 | `djem_djem_drum` | 金贝鼓 | 8 |
 
-物品名与资源包名称通过包内 `texts/zh_CN.lang` 与 `texts/en_US.lang` 本地化，中文客户端显示中文名，
-其它语言回落到行为包里的英文名。
+物品名、包名与界面文字跟随游戏语言：中文游戏显示中文，其它语言一律英文，
+靠包内 `texts/zh_CN.lang` 与 `texts/en_US.lang` 实现。
 
 ## 操作
 
 - `V` 打开默认乐器界面，`B` 循环切换乐器（可在 `config.json` 改键）
-- 手持乐器物品右键同样会打开界面（需要行为包在世界里启用）
+- 手持乐器物品右键同样会打开界面（模组启动时会把资源包与行为包写进每个已存在的存档，
+  不需要手动去世界设置里勾选）
 - 网格键位：第一列 `Z X C V B N M`、第二列 `A S D F G H J`、第三列 `Q W E R T Y U`
 - `Shift` / `Alt` 实时升降八度，`Tab` 切换乐器，`Esc` 关闭
 - 鼠标左键点按琴键，按住拖动可滑奏
@@ -53,8 +54,8 @@ xmake -y
 ## 安装
 
 1. 解压产物到 `mods\genshin-instruments\`（服务端为 `plugins\genshin-instruments\`）
-2. 资源包会被复制进配置目录并自动启用；行为包需要在世界的「行为包」里启用，物品才会出现
-   （不改世界设置也可以，用 `V` 键开界面）
+2. 资源包与行为包会被复制进 `com.mojang`，并写进每个存档的 `world_resource_packs.json` /
+   `world_behavior_packs.json`，装完重启游戏即可生效（旧存档同样处理）
 3. `lip install github.com/MOJANG-dream/Genshin-Instruments-bedrock` 也可以
 
 ## 配置
