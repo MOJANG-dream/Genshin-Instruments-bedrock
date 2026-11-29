@@ -1,4 +1,4 @@
-// Client-only instrument screen.
+﻿// Client-only instrument screen.
 //
 // Borrows a vanilla CommonDialogInfoScreen for focus and mouse capture (no form
 // id, no server round trip), never lets that dialog paint itself, and draws the
@@ -100,7 +100,7 @@ mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
 constexpr float kCellW = 34.f, kCellH = 26.f, kGap = 4.f;
 constexpr float kStrideX = kCellW + kGap, kStrideY = kCellH + kGap;
-constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 20.f;
+constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 30.f;
 
 // The grid shape belongs to the instrument (three octaves of keys, or the djem
 // djem drum's two rows of four), so the panel is measured per instrument.
@@ -372,7 +372,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     // Header: instrument name, cycle hint, live transpose on the right.
     float const nameSize = def.displayName.size() > 18 ? 0.95f : 1.3f;
     drawLabel(ctx, geo.left + kPad, geo.top + 8.f, geo.panelW - kPad * 2.f, std::string{def.displayName}, kText, ::ui::TextAlignment::Left, nameSize);
-    drawLabel(ctx, geo.left + kPad, geo.top + 29.f, geo.panelW * 0.55f, "Tab: next instrument", kDim, ::ui::TextAlignment::Left, 0.7f);
+    drawLabel(ctx, geo.left + kPad, geo.top + 29.f, geo.panelW * 0.55f, std::string{def.nameZh}, kDim, ::ui::TextAlignment::Left, 0.8f);
     drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 27.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
     // Grid: col 0 is the left (lowest) octave; row 0 is the top row, so pitch
@@ -420,10 +420,23 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
         }
     }
 
+    // Two footer lines: the labels are shown in Chinese and English at once so
+    // the screen reads the same whatever the game language is.
+    float const footerY = geo.top + kHeaderH + geo.gridH;
     drawLabel(
         ctx,
         geo.left + kPad,
-        geo.top + kHeaderH + geo.gridH + 5.f,
+        footerY + 4.f,
+        geo.panelW - kPad * 2.f,
+        "Esc 关闭   Shift/Alt 移调   Tab 切换",
+        kDim,
+        ::ui::TextAlignment::Center,
+        0.8f
+    );
+    drawLabel(
+        ctx,
+        geo.left + kPad,
+        footerY + 15.f,
         geo.panelW - kPad * 2.f,
         "Esc close   Shift/Alt transpose   Tab next",
         kDim,

@@ -26,10 +26,10 @@ namespace {
 // header uuid + version of data/packs/*/manifest.json. Bump the version
 // whenever the content of a pack changes: the game caches loaded packs by
 // uuid+version and would otherwise keep serving stale sounds/textures.
-constexpr char kResourcePackIdVersion[] = "7d3f1a2b-9c4e-4b7a-8f1d-2e6c5a9b0d41_0.1.0";
+constexpr char kResourcePackIdVersion[] = "7d3f1a2b-9c4e-4b7a-8f1d-2e6c5a9b0d41_0.2.0";
 // Behaviour pack id; kept here so the two manifests and this file cannot drift
 // apart. The pack itself is loaded per world (see docs/BUILD.md).
-[[maybe_unused]] constexpr char kBehaviorPackIdVersion[] = "2b6c8e4f-1a3d-4f5b-9c7e-6d2a0b8f4c53_0.1.0";
+[[maybe_unused]] constexpr char kBehaviorPackIdVersion[] = "2b6c8e4f-1a3d-4f5b-9c7e-6d2a0b8f4c53_0.2.0";
 
 void diag(std::string_view what) {
     if (auto mod = ll::mod::NativeMod::current()) {

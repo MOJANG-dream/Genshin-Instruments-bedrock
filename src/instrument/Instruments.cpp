@@ -9,14 +9,14 @@ namespace {
 
 // rows / cols / rowMajor are the grid shape; see the header for the two layouts.
 constexpr std::array<InstrumentDef, 7> kInstruments{{
-    {"windsong_lyre", "Windsong Lyre", "windsong_lyre", 21, false, false, true, 7, 3, false},
-    {"floral_zither", "Floral Zither", "floral_zither_new", 21, false, false, false, 7, 3, false},
-    {"vintage_lyre", "Vintage Lyre", "vintage_lyre", 21, false, false, false, 7, 3, false},
-    {"glorious_drum", "Arataki's Great and Glorious Drum", "glorious_drum", 2, true, true, true, 7, 3, false},
-    {"nightwind_horn", "Nightwind Horn", "nightwind_horn_attack", 14, false, false, true, 7, 3, false},
-    {"ukulele", "Ukulele", "ukulele", 21, false, false, false, 7, 3, false},
+    {"windsong_lyre", "Windsong Lyre", "风物之诗琴", "windsong_lyre", 21, false, false, true, 7, 3, false},
+    {"floral_zither", "Floral Zither", "镜花之琴", "floral_zither_new", 21, false, false, false, 7, 3, false},
+    {"vintage_lyre", "Vintage Lyre", "老旧的诗琴", "vintage_lyre", 21, false, false, false, 7, 3, false},
+    {"glorious_drum", "Arataki's Great and Glorious Drum", "荒泷·盛世豪鼓", "glorious_drum", 2, true, true, true, 7, 3, false},
+    {"nightwind_horn", "Nightwind Horn", "晚风圆号", "nightwind_horn_attack", 14, false, false, true, 7, 3, false},
+    {"ukulele", "Ukulele", "悠可琴", "ukulele", 21, false, false, false, 7, 3, false},
     // Two rows of four: the samples run left to right, top row first.
-    {"djem_djem_drum", "Djem Djem Drum", "djem_djem_drum", 8, true, false, false, 2, 4, true},
+    {"djem_djem_drum", "Djem Djem Drum", "金贝鼓", "djem_djem_drum", 8, true, false, false, 2, 4, true},
 }};
 
 // Three-octave grid: cells 0..6 are the bottom row (lowest octave), 7..13 the

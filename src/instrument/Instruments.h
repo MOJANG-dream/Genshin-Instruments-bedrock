@@ -15,6 +15,7 @@ inline constexpr int kCells = kRows * kCols;
 struct InstrumentDef {
     std::string_view id;          // item id suffix, e.g. "windsong_lyre"
     std::string_view displayName; // English display name
+    std::string_view nameZh;      // Chinese display name
     std::string_view soundGroup;  // sound definition group, e.g. "windsong_lyre"
     int              sampleCount; // number of recorded samples
     bool             percussion;  // drums: no octave wrapping, no transposition

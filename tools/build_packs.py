@@ -1,4 +1,4 @@
-r"""Generates the resource and behaviour packs for the Genshin Instruments port.
+﻿r"""Generates the resource and behaviour packs for the Genshin Instruments port.
 
 Usage:  python tools/build_packs.py [java-assets-dir]
 Default source: E:\Github\Genshin-Instruments-src\src\main\resources\assets\genshinstrument
@@ -39,7 +39,7 @@ RP_UUID = "7d3f1a2b-9c4e-4b7a-8f1d-2e6c5a9b0d41"
 RP_MODULE_UUID = "b6c1d2e3-4f5a-4b7c-8d9e-0f1a2b3c4d5e"
 BP_UUID = "2b6c8e4f-1a3d-4f5b-9c7e-6d2a0b8f4c53"
 BP_MODULE_UUID = "c7d2e3f4-5a6b-4c8d-9e0f-1a2b3c4d5e6f"
-PACK_VERSION = [0, 1, 0]
+PACK_VERSION = [0, 2, 0]
 
 # Java sound directory -> (sound group used in definition keys, sample count)
 SOUND_GROUPS = {
@@ -54,15 +54,15 @@ SOUND_GROUPS = {
     "nightwind_horn/hold": ("nightwind_horn_hold", 14),
 }
 
-# instrument id (item), display name, rp texture key suffix, icon file in the Java assets
+# instrument id (item), display name, Chinese display name, icon file in the Java assets
 ITEMS = [
-    ("windsong_lyre", "Windsong Lyre", "windsong_lyre.png"),
-    ("floral_zither", "Floral Zither", "floral_zither.png"),
-    ("vintage_lyre", "Vintage Lyre", "vintage_lyre.png"),
-    ("glorious_drum", "Arataki's Great and Glorious Drum", "glorious_drum.png"),
-    ("nightwind_horn", "Nightwind Horn", "nightwind_horn.png"),
-    ("ukulele", "Ukulele", "ukulele.png"),
-    ("djem_djem_drum", "Djem Djem Drum", "djem_djem_drum.png"),
+    ("windsong_lyre", "Windsong Lyre", "风物之诗琴", "windsong_lyre.png"),
+    ("floral_zither", "Floral Zither", "镜花之琴", "floral_zither.png"),
+    ("vintage_lyre", "Vintage Lyre", "老旧的诗琴", "vintage_lyre.png"),
+    ("glorious_drum", "Arataki's Great and Glorious Drum", "荒泷·盛世豪鼓", "glorious_drum.png"),
+    ("nightwind_horn", "Nightwind Horn", "晚风圆号", "nightwind_horn.png"),
+    ("ukulele", "Ukulele", "悠可琴", "ukulele.png"),
+    ("djem_djem_drum", "Djem Djem Drum", "金贝鼓", "djem_djem_drum.png"),
 ]
 
 
@@ -115,7 +115,7 @@ def copy_item_icons() -> dict:
     target = RP / "textures" / "items"
     target.mkdir(parents=True, exist_ok=True)
 
-    for item_id, _name, icon in ITEMS:
+    for item_id, _en, _zh, icon in ITEMS:
         source = SRC / "textures" / "item" / icon
         if not source.is_file():
             raise SystemExit(f"missing icon: {source}")
@@ -140,7 +140,7 @@ def write_manifests() -> None:
             "format_version": 2,
             "header": {
                 "name": "Genshin Instruments Resources",
-                "description": "Instrument samples and item icons for the Genshin Instruments mod.",
+                "description": "Instrument samples and item icons for the Genshin Instruments mod. 乐器采样与物品图标。",
                 "uuid": RP_UUID,
                 "version": PACK_VERSION,
                 "min_engine_version": [1, 21, 0],
@@ -160,7 +160,7 @@ def write_manifests() -> None:
             "format_version": 2,
             "header": {
                 "name": "Genshin Instruments Behaviour",
-                "description": "Instrument items for the Genshin Instruments mod.",
+                "description": "Instrument items for the Genshin Instruments mod. 乐器物品。",
                 "uuid": BP_UUID,
                 "version": PACK_VERSION,
                 "min_engine_version": [1, 21, 0],
@@ -176,8 +176,32 @@ def write_manifests() -> None:
     )
 
 
+def write_lang() -> None:
+    """Item names and pack titles in both English and Chinese.
+
+    Bedrock looks item names up as ``item.<identifier>`` (and some paths ask for
+    ``item.<identifier>.name``), so both spellings are written; the value in the
+    behaviour pack stays as the English fallback for engines that ignore lang.
+    """
+    for locale, index, pack_name, pack_desc in (
+        ("en_US", 1, "Genshin Instruments", "Instrument samples and item icons for the Genshin Instruments mod."),
+        ("zh_CN", 2, "原神乐器", "为《原神乐器》模组提供乐器采样与物品图标。"),
+    ):
+        lines = [f"pack.name={pack_name}", f"pack.description={pack_desc}", ""]
+        for item_id, en, zh, _icon in ITEMS:
+            name = en if index == 1 else zh
+            lines.append(f"item.genshin.{item_id}.name={name}")
+            lines.append(f"item.genshin.{item_id}={name}")
+            lines.append(f"item.genshin:{item_id}={name}")
+            lines.append(f"item.genshin:{item_id}.name={name}")
+        lines.append("")
+        path = RP / "texts" / f"{locale}.lang"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
 def write_items() -> None:
-    for item_id, name, _icon in ITEMS:
+    for item_id, name, _zh, _icon in ITEMS:
         write_json(
             BP / "items" / f"{item_id}.json",
             {
@@ -212,6 +236,7 @@ def main() -> None:
     copy_item_icons()
     write_manifests()
     write_items()
+    write_lang()
 
     ogg_count = len(list(RP.rglob("*.ogg")))
     print(f"packs written to {DST}")
