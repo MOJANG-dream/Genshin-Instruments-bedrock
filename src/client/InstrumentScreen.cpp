@@ -19,6 +19,7 @@
 #include "ll/api/event/input/MouseInputEvent.h"
 #include "ll/api/event/render/UIRenderEvent.h"
 #include "ll/api/io/Logger.h"
+#include "ll/api/i18n/I18n.h"
 #include "ll/api/memory/Hook.h"
 #include "ll/api/mod/NativeMod.h"
 #include "ll/api/service/TargetedBedrock.h"
@@ -100,7 +101,15 @@ mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
 constexpr float kCellW = 34.f, kCellH = 26.f, kGap = 4.f;
 constexpr float kStrideX = kCellW + kGap, kStrideY = kCellH + kGap;
-constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 30.f;
+constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 22.f;
+
+// The mod speaks the language the game runs in: Chinese when the game locale is
+// Chinese, English for every other language (Bedrock falls back to en_US for the
+// pack texts the same way).
+bool preferChinese() {
+    auto const code = ll::i18n::getDefaultLocaleCode();
+    return code.size() >= 2 && code[0] == 'z' && code[1] == 'h';
+}
 
 // The grid shape belongs to the instrument (three octaves of keys, or the djem
 // djem drum's two rows of four), so the panel is measured per instrument.
@@ -369,10 +378,21 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     }
     frameRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kFrame);
 
-    // Header: instrument name, cycle hint, live transpose on the right.
-    float const nameSize = def.displayName.size() > 18 ? 0.95f : 1.3f;
-    drawLabel(ctx, geo.left + kPad, geo.top + 8.f, geo.panelW - kPad * 2.f, std::string{def.displayName}, kText, ::ui::TextAlignment::Left, nameSize);
-    drawLabel(ctx, geo.left + kPad, geo.top + 29.f, geo.panelW * 0.55f, std::string{def.nameZh}, kDim, ::ui::TextAlignment::Left, 0.8f);
+    // Header: localised instrument name, cycle hint, live transpose on the right.
+    bool const        zh    = preferChinese();
+    std::string const title = zh ? std::string{def.nameZh} : std::string{def.displayName};
+    float const       nameSize = title.size() > 18 ? 0.95f : 1.3f;
+    drawLabel(ctx, geo.left + kPad, geo.top + 8.f, geo.panelW - kPad * 2.f, title, kText, ::ui::TextAlignment::Left, nameSize);
+    drawLabel(
+        ctx,
+        geo.left + kPad,
+        geo.top + 29.f,
+        geo.panelW * 0.55f,
+        zh ? std::string{"Tab 切换乐器"} : std::string{"Tab: next instrument"},
+        kDim,
+        ::ui::TextAlignment::Left,
+        0.8f
+    );
     drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 27.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
     // Grid: col 0 is the left (lowest) octave; row 0 is the top row, so pitch
@@ -420,25 +440,15 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
         }
     }
 
-    // Two footer lines: the labels are shown in Chinese and English at once so
-    // the screen reads the same whatever the game language is.
+    // One footer line, in the language the game runs in.
     float const footerY = geo.top + kHeaderH + geo.gridH;
     drawLabel(
         ctx,
         geo.left + kPad,
         footerY + 4.f,
         geo.panelW - kPad * 2.f,
-        "Esc 关闭   Shift/Alt 移调   Tab 切换",
-        kDim,
-        ::ui::TextAlignment::Center,
-        0.8f
-    );
-    drawLabel(
-        ctx,
-        geo.left + kPad,
-        footerY + 15.f,
-        geo.panelW - kPad * 2.f,
-        "Esc close   Shift/Alt transpose   Tab next",
+        zh ? std::string{"Esc 关闭    Shift/Alt 移调    Tab 切换"}
+           : std::string{"Esc close   Shift/Alt transpose   Tab next"},
         kDim,
         ::ui::TextAlignment::Center,
         0.8f

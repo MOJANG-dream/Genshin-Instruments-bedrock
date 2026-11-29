@@ -16,6 +16,8 @@
 #include "mc/resources/ResourcePackStack.h"
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -98,6 +100,107 @@ void copyIntoProfiles(
         }
         copyPackFolder(from, (root / folderName).string());
     }
+}
+
+// A pack that is merely present is not a pack that is applied: the client only
+// applies what the world asks for, so the world settings have to list it. These
+// two ids must match the manifests and the id strings above.
+constexpr char kResourcePackUuid[]        = "7d3f1a2b-9c4e-4b7a-8f1d-2e6c5a9b0d41";
+constexpr char kResourcePackVersionText[] = "0, 2, 0";
+constexpr char kBehaviorPackUuid[]        = "2b6c8e4f-1a3d-4f5b-9c7e-6d2a0b8f4c53";
+constexpr char kBehaviorPackVersionText[] = "0, 2, 0";
+
+std::string packEntry(char const* id, char const* version) {
+    std::string text{"  {\n    \"pack_id\": \""};
+    text += id;
+    text += "\",\n    \"version\": [";
+    text += version;
+    text += "]\n  }";
+    return text;
+}
+
+// Appends the entry to a world's pack list, keeping whatever else is already
+// enabled there. The file is small and always a flat array, so it is edited as
+// text instead of pulling a JSON library into the build.
+bool ensurePackInWorld(std::filesystem::path const& list, char const* id, char const* version) {
+    std::string text;
+    if (std::ifstream in{list, std::ios::binary}; in) {
+        text.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
+    }
+    if (text.find(id) != std::string::npos) {
+        return false;
+    }
+
+    auto const isSpace = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+
+    if (text.rfind("\xEF\xBB\xBF", 0) == 0) {
+        text.erase(0, 3);
+    }
+    while (!text.empty() && isSpace(text.back())) {
+        text.pop_back();
+    }
+
+    auto const entry = packEntry(id, version);
+    auto const close = text.rfind(']');
+    if (close == std::string::npos || text.substr(0, close).find('{') == std::string::npos) {
+        text = "[\n" + entry + "\n]\n";
+    } else {
+        auto body = text.substr(0, close);
+        while (!body.empty() && isSpace(body.back())) {
+            body.pop_back();
+        }
+        text = body + ",\n" + entry + "\n]\n";
+    }
+
+    std::ofstream out{list, std::ios::binary | std::ios::trunc};
+    if (!out) {
+        diag("packs: could not write " + list.string());
+        return false;
+    }
+    out << text;
+    return true;
+}
+
+void enablePacksInWorlds(std::filesystem::path const& users) {
+    if (users.empty()) {
+        return;
+    }
+
+    std::error_code ec;
+    int             touched = 0;
+    for (auto const& profile : std::filesystem::directory_iterator{users, ec}) {
+        if (!profile.is_directory(ec)) {
+            continue;
+        }
+
+        auto const worlds = profile.path() / "games" / "com.mojang" / "minecraftWorlds";
+        if (!std::filesystem::is_directory(worlds, ec)) {
+            continue;
+        }
+
+        for (auto const& world : std::filesystem::directory_iterator{worlds, ec}) {
+            if (!world.is_directory(ec) || !std::filesystem::is_regular_file(world.path() / "level.dat", ec)) {
+                continue;
+            }
+
+            bool const resource = ensurePackInWorld(
+                world.path() / "world_resource_packs.json",
+                kResourcePackUuid,
+                kResourcePackVersionText
+            );
+            bool const behavior = ensurePackInWorld(
+                world.path() / "world_behavior_packs.json",
+                kBehaviorPackUuid,
+                kBehaviorPackVersionText
+            );
+            if (resource || behavior) {
+                ++touched;
+                diag("packs: enabled in world " + world.path().filename().string());
+            }
+        }
+    }
+
+    diag("packs: enabled in " + std::to_string(touched) + " world(s)");
 }
 
 LL_TYPE_INSTANCE_HOOK(
@@ -196,6 +299,9 @@ bool install() {
         copyIntoProfiles(packs / "RP" / "genshin_instruments", users, "resource_packs");
         copyIntoProfiles(packs / "BP" / "genshin_instruments", users, "development_behavior_packs");
         copyIntoProfiles(packs / "BP" / "genshin_instruments", users, "behavior_packs");
+        // The world settings decide what the client applies, so list the packs in
+        // every world that exists under these profiles.
+        enablePacksInWorlds(users);
         changed = true;
     }
 
