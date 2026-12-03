@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+排查用：pin 成功后直接问资源包自己有没有那两个文件。
+
+- 新增日志 `packs: the pack serves its item textures` / `packs: the pack does NOT serve its
+  item textures`，以及同样一条针对 `sounds/sound_definitions.json` 的记录
+  （`ResourcePack::hasResource`）。若两条都是 "does NOT"，说明包内容本身没被识别
+  （路径/打包问题）；若都是 "serves"，说明包内容没问题，问题在资源图集加载时序。
+
 ## 0.2.0
 
 把资源包按「最高优先级」重建进客户端包栈（不再写全局资源包列表）：

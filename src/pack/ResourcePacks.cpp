@@ -7,6 +7,7 @@
 #include "ll/api/mod/NativeMod.h"
 #include "ll/api/service/Bedrock.h"
 
+#include "mc/deps/core/file/PathView.h"
 #include "mc/deps/core/resource/PackIdVersion.h"
 #include "mc/deps/core/resource/PackType.h"
 #include "mc/resources/PackInstance.h"
@@ -331,6 +332,16 @@ LL_TYPE_INSTANCE_HOOK(
     }
 
     diag("packs: pinned the resource pack at stack[0] (" + std::to_string(entries.size()) + " entries)");
+    diag(
+        pack->hasResource(::Core::PathView{"textures/items/windsong_lyre.png"}, -1)
+            ? "packs: the pack serves its item textures"
+            : "packs: the pack does NOT serve its item textures"
+    );
+    diag(
+        pack->hasResource(::Core::PathView{"sounds/sound_definitions.json"}, -1)
+            ? "packs: the pack serves its sound definitions"
+            : "packs: the pack does NOT serve its sound definitions"
+    );
     return result;
 }
 
