@@ -10,6 +10,9 @@
 #include "mc/deps/core/resource/PackIdVersion.h"
 #include "mc/deps/core/resource/PackType.h"
 #include "mc/resources/PackInstance.h"
+#include "mc/resources/Pack.h"
+#include "mc/resources/PackSettingsFactory.h"
+#include "mc/resources/ResourcePack.h"
 #include "mc/resources/ResourcePackManager.h"
 #include "mc/resources/ResourcePackRepository.h"
 #include "mc/resources/ResourcePackSelectionPolicy.h"
@@ -21,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace gi::pack {
 namespace {
@@ -168,7 +172,6 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
 
     std::error_code ec;
     int             touched  = 0;
-    int             globals  = 0;
     for (auto const& profile : std::filesystem::directory_iterator{users, ec}) {
         if (!profile.is_directory(ec)) {
             continue;
@@ -177,18 +180,6 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
         auto const comMojang = profile.path() / "games" / "com.mojang";
         if (!std::filesystem::is_directory(comMojang, ec)) {
             continue;
-        }
-
-        // The global list is what the client applies in every world, including
-        // worlds this mod never sees (servers). It lives under minecraftpe and
-        // only takes resource packs; behaviour packs stay per world.
-        if (ensurePackInList(
-                comMojang / "minecraftpe" / "global_resource_packs.json",
-                kResourcePackUuid,
-                kResourcePackVersionText
-            )) {
-            ++globals;
-            diag("packs: enabled globally for " + profile.path().filename().string());
         }
 
         auto const worlds = comMojang / "minecraftWorlds";
@@ -218,14 +209,31 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
         }
     }
 
-    diag("packs: enabled globally in " + std::to_string(globals) + " profile(s)");
     diag("packs: enabled in " + std::to_string(touched) + " world(s)");
 }
 
 // The client only honours the packs that end up on the stack built by
 // composeFullStack; _composeFullStack fills the manager's own cache and is not
-// what the client renders from (a chat UI mod pins its bundled pack the same
-// way). So the pack is appended to the finished stack instead.
+// what the client renders from. The pack is therefore rebuilt into the finished
+// stack at index 0, the way sh-ayu/JavaChat pins its bundled UI pack: highest
+// priority, with the pack settings the repository resolved for it (a null
+// settings pointer leaves the pack disabled even when it is on the stack).
+::PackSettings* settingsFor(::ResourcePack& pack, ::ResourcePackRepository& repo) {
+    auto const& impl = pack.mImpl.get();
+    if (!impl) {
+        return nullptr;
+    }
+    auto const& inner = impl->mPack.get();
+    if (!inner) {
+        return nullptr;
+    }
+    auto const* manifest = inner->mManifest.get();
+    if (!manifest) {
+        return nullptr;
+    }
+    return repo.getPackSettingsFactory().getPackSettings(*manifest, std::nullopt);
+}
+
 LL_TYPE_INSTANCE_HOOK(
     ComposeStackHook,
     HookPriority::High,
@@ -264,17 +272,65 @@ LL_TYPE_INSTANCE_HOOK(
     }
 
     auto& entries = output.mStack.get();
-    for (auto const& instance : entries) {
-        if (instance.mPack.get().get() == pack.get()) {
-            return result; // already applied
-        }
+    if (!entries.empty() && entries.front().mPack.get().get() == pack.get()) {
+        return result; // already pinned
     }
 
-    // NonOwnerPointer<IResourcePackRepository const> cannot be built from the
-    // derived type directly; cast to the base reference first.
-    auto const& baseRepo = static_cast<::IResourcePackRepository const&>(*repo);
-    output.add(::PackInstance{pack, -1, false, nullptr}, baseRepo, false);
-    diag("packs: applied the resource pack to the client stack (" + std::to_string(entries.size()) + " entries)");
+    // PackInstance cannot be copied (its PackReport ops are MCNAPI), so the
+    // existing entries are remembered by pointer and rebuilt through add().
+    struct Kept {
+        std::shared_ptr<::ResourcePack> pack;
+        int                             subpack  = -1;
+        ::PackSettings*                 settings = nullptr;
+        ::PackStats                     stats{};
+        uchar                           revision    = 0;
+        bool                            dependent   = false;
+    };
+    std::vector<Kept> kept;
+    kept.reserve(entries.size());
+    for (auto const& instance : entries) {
+        if (instance.mPack.get().get() == pack.get()) {
+            continue;
+        }
+        Kept k;
+        k.pack      = instance.mPack.get();
+        k.subpack   = instance.mSubpackIndex;
+        k.settings  = instance.mPackSettings;
+        k.stats     = instance.mStats.get();
+        k.revision  = instance.mRevision;
+        k.dependent = false;
+        kept.push_back(std::move(k));
+    }
+
+    std::vector<::PackInstance> backup;
+    backup.swap(entries);
+
+    bool   ok          = false;
+    size_t rebuiltSize = 0;
+    try {
+        auto const& baseRepo = static_cast<::IResourcePackRepository const&>(*repo);
+
+        ::PackSettings* settings = settingsFor(*pack, *repo);
+        output.add(::PackInstance{pack, -1, false, settings}, baseRepo, false);
+        for (auto& k : kept) {
+            if (!k.pack) {
+                continue;
+            }
+            output.add(::PackInstance{k.pack, k.subpack, k.dependent, k.settings}, baseRepo, k.dependent);
+        }
+        rebuiltSize = entries.size();
+        ok = !entries.empty() && entries.front().mPack.get().get() == pack.get() && rebuiltSize == kept.size() + 1;
+    } catch (...) {
+        ok = false;
+    }
+
+    if (!ok) {
+        entries.swap(backup);
+        diag("packs: could not pin the resource pack (kept " + std::to_string(kept.size()) + ", rebuilt " + std::to_string(rebuiltSize) + ")");
+        return result;
+    }
+
+    diag("packs: pinned the resource pack at stack[0] (" + std::to_string(entries.size()) + " entries)");
     return result;
 }
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+把资源包按「最高优先级」重建进客户端包栈（不再写全局资源包列表）：
+
+- 照 `sh-ayu/JavaChat` 的 `PackPinner` 做法重写：`composeFullStack` 跑完后，把原有条目
+  按指针记下（`PackInstance` 的 PackReport 拷贝是 MCNAPI，不能复制），清空栈，先 `add`
+  我们的资源包，再逐条 `add` 回去，使它在 stack[0]；数量不符就整体回滚。
+- 关键修复：`PackInstance` 现在带上仓库解析出的 `PackSettings*`
+  （`repo.getPackSettingsFactory().getPackSettings(manifest, nullopt)`）。之前传 `nullptr`，
+  包虽然在栈上却没有设置，被当作未启用。
+- 移除 `minecraftpe/global_resource_packs.json` 的写入（用户要求不再使用全局资源包），
+  只保留每个存档的 `world_resource_packs.json` / `world_behavior_packs.json`。
+- 日志：`packs: pinned the resource pack at stack[0] (N entries)` /
+  `packs: could not pin ...`。
+- 语言：`getI18n()` 只在 `install()` 里读一次并缓存（`install: language = zh|en`），
+  渲染路径不再调用本地化服务，避免在绘制线程里访问未就绪的 I18n。
+
 ## 0.1.9
 
 资源包挂到客户端真正使用的包栈上：

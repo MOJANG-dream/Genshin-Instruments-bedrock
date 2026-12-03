@@ -106,10 +106,16 @@ constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 22.f;
 
 // The mod speaks the language the game runs in: Chinese when the game locale is
 // Chinese, English for every other language (Bedrock falls back to en_US for the
-// pack texts the same way).
-bool preferChinese() {
-    std::string code = getI18n().getCurrentLanguage()->getFullLanguageCode();
-    return code.size() >= 2 && (code[0] == 'z' || code[0] == 'Z') && (code[1] == 'h' || code[1] == 'H');
+// pack texts the same way). The locale is read once, off the render path: the UI
+// must never ask the localization service while a frame is being drawn.
+bool gChinese = false;
+
+bool preferChinese() { return gChinese; }
+
+void resolveLanguage() {
+    gChinese = false;
+    auto const code = getI18n().getCurrentLanguage()->getFullLanguageCode();
+    gChinese = code.size() >= 2 && (code[0] == 'z' || code[0] == 'Z') && (code[1] == 'h' || code[1] == 'H');
 }
 
 // The grid shape belongs to the instrument (three octaves of keys, or the djem
@@ -616,6 +622,11 @@ InstrumentScreen& InstrumentScreen::getInstance() {
 }
 
 bool InstrumentScreen::install() {
+    // Resolved once, here, so the render path never touches the localization
+    // service. A locale this build cannot read simply falls back to English.
+    resolveLanguage();
+    diag(gChinese ? "install: language = zh" : "install: language = en");
+
     // hook() returns 0 on success; a failed hook is silent otherwise, and the
     // screen then only shows the borrowed vanilla dialog.
     int const renderHook     = SceneRenderHook::hook();
