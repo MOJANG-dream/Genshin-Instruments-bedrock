@@ -19,7 +19,6 @@
 #include "ll/api/event/input/MouseInputEvent.h"
 #include "ll/api/event/render/UIRenderEvent.h"
 #include "ll/api/io/Logger.h"
-#include "ll/api/i18n/I18n.h"
 #include "ll/api/memory/Hook.h"
 #include "ll/api/mod/NativeMod.h"
 #include "ll/api/service/TargetedBedrock.h"
@@ -39,6 +38,8 @@
 #include "mc/client/gui/screens/ScreenContext.h"
 #include "mc/client/gui/screens/ScreenView.h"
 #include "mc/client/gui/screens/UIScene.h"
+#include "mc/locale/I18n.h"
+#include "mc/locale/Localization.h"
 #include "mc/client/gui/screens/interfaces/ISceneStack.h"
 #include "mc/client/renderer/screen/MinecraftUIRenderContext.h"
 #include "mc/deps/core/math/Color.h"
@@ -107,8 +108,8 @@ constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 22.f;
 // Chinese, English for every other language (Bedrock falls back to en_US for the
 // pack texts the same way).
 bool preferChinese() {
-    auto const code = ll::i18n::getDefaultLocaleCode();
-    return code.size() >= 2 && code[0] == 'z' && code[1] == 'h';
+    std::string code = getI18n().getCurrentLanguage()->getFullLanguageCode();
+    return code.size() >= 2 && (code[0] == 'z' || code[0] == 'Z') && (code[1] == 'h' || code[1] == 'H');
 }
 
 // The grid shape belongs to the instrument (three octaves of keys, or the djem

@@ -119,10 +119,10 @@ std::string packEntry(char const* id, char const* version) {
     return text;
 }
 
-// Appends the entry to a world's pack list, keeping whatever else is already
-// enabled there. The file is small and always a flat array, so it is edited as
-// text instead of pulling a JSON library into the build.
-bool ensurePackInWorld(std::filesystem::path const& list, char const* id, char const* version) {
+// Appends the entry to a pack list, keeping whatever else is already enabled
+// there. The files are small flat arrays, so they are edited as text instead of
+// pulling a JSON library into the build.
+bool ensurePackInList(std::filesystem::path const& list, char const* id, char const* version) {
     std::string text;
     if (std::ifstream in{list, std::ios::binary}; in) {
         text.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
@@ -167,13 +167,31 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
     }
 
     std::error_code ec;
-    int             touched = 0;
+    int             touched  = 0;
+    int             globals  = 0;
     for (auto const& profile : std::filesystem::directory_iterator{users, ec}) {
         if (!profile.is_directory(ec)) {
             continue;
         }
 
-        auto const worlds = profile.path() / "games" / "com.mojang" / "minecraftWorlds";
+        auto const comMojang = profile.path() / "games" / "com.mojang";
+        if (!std::filesystem::is_directory(comMojang, ec)) {
+            continue;
+        }
+
+        // The global list is what the client applies in every world, including
+        // worlds this mod never sees (servers). It lives under minecraftpe and
+        // only takes resource packs; behaviour packs stay per world.
+        if (ensurePackInList(
+                comMojang / "minecraftpe" / "global_resource_packs.json",
+                kResourcePackUuid,
+                kResourcePackVersionText
+            )) {
+            ++globals;
+            diag("packs: enabled globally for " + profile.path().filename().string());
+        }
+
+        auto const worlds = comMojang / "minecraftWorlds";
         if (!std::filesystem::is_directory(worlds, ec)) {
             continue;
         }
@@ -183,12 +201,12 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
                 continue;
             }
 
-            bool const resource = ensurePackInWorld(
+            bool const resource = ensurePackInList(
                 world.path() / "world_resource_packs.json",
                 kResourcePackUuid,
                 kResourcePackVersionText
             );
-            bool const behavior = ensurePackInWorld(
+            bool const behavior = ensurePackInList(
                 world.path() / "world_behavior_packs.json",
                 kBehaviorPackUuid,
                 kBehaviorPackVersionText
@@ -200,6 +218,7 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
         }
     }
 
+    diag("packs: enabled globally in " + std::to_string(globals) + " profile(s)");
     diag("packs: enabled in " + std::to_string(touched) + " world(s)");
 }
 

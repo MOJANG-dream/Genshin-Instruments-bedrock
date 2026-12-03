@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.8
+
+资源包走「全局资源包」，语言改用游戏真实语言：
+
+- 参照官方 LeviLauncher 装内置资源包的做法：资源包复制到 `com.mojang\resource_packs`，并把
+  `{pack_id, version}` 追加进 `com.mojang\minecraftpe\global_resource_packs.json`。
+  客户端对**所有**世界（含服务器世界）都会应用全局资源包，材质与 `sound_definitions.json`
+  里的音效事件因此才会存在 —— 之前只写世界设置，服务器世界与新建世界都拿不到。
+- 语言改用 `getI18n().getCurrentLanguage()->getFullLanguageCode()`，即游戏内实际选择的语言，
+  而不是系统区域设置；`zh*` 显示中文，其它语言英文。
+
 ## 0.1.7
 
 界面语言跟随游戏语言，并把资源包真正写进世界设置：
