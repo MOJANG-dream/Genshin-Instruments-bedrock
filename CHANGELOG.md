@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.9
+
+资源包挂到客户端真正使用的包栈上：
+
+- hook 从 `ResourcePackManager::_composeFullStack`（只填管理器自己的缓存）换成
+  `composeFullStack(output, globalStack, levelStack)` —— 这才是客户端渲染时用的栈。
+  origin 跑完后，如果栈里还没有我们的资源包，就用 `getResourcePackSatisfiesPackId`
+  取出来 `output.add(PackInstance{pack, -1, false, nullptr}, ...)` 追加进去，并按
+  shared_ptr 判重，避免重复添加。只在客户端执行（`getClientInstance()` 存在时）。
+  参考 `sh-ayu/JavaChat` 的 `PackPinner`：它也是用同一套 `composeFullStack` + `add`
+  把自带的 UI 资源包钉进栈，说明这是 26.60 上让自带资源包生效的可行路径。
+- 保留 0.1.8 的全局资源包写入（`minecraftpe/global_resource_packs.json`）与
+  每个存档的 `world_resource_packs.json` / `world_behavior_packs.json`。
+- 日志新增 `packs: stack hook installed|failed` 与
+  `packs: applied the resource pack to the client stack (N entries)`。
+
 ## 0.1.8
 
 资源包走「全局资源包」，语言改用游戏真实语言：

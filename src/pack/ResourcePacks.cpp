@@ -222,31 +222,33 @@ void enablePacksInWorlds(std::filesystem::path const& users) {
     diag("packs: enabled in " + std::to_string(touched) + " world(s)");
 }
 
+// The client only honours the packs that end up on the stack built by
+// composeFullStack; _composeFullStack fills the manager's own cache and is not
+// what the client renders from (a chat UI mod pins its bundled pack the same
+// way). So the pack is appended to the finished stack instead.
 LL_TYPE_INSTANCE_HOOK(
-    ComposeFullStackHook,
-    HookPriority::Normal,
+    ComposeStackHook,
+    HookPriority::High,
     ResourcePackManager,
-    &ResourcePackManager::_composeFullStack,
-    void
+    &ResourcePackManager::composeFullStack,
+    int,
+    ::ResourcePackStack&       output,
+    ::ResourcePackStack const& globalStack,
+    ::ResourcePackStack const& levelStack
 ) {
-    origin();
+    int const result = origin(output, globalStack, levelStack);
+
+    // Server side: the stack there is only used to validate what players send,
+    // and it must not gain packs the world did not enable.
+    if (!ll::service::bedrock::getClientInstance()) {
+        return result;
+    }
 
     auto repo = ll::service::bedrock::getResourcePackRepository(true);
     if (!repo) {
-        return;
+        return result;
     }
 
-    ResourcePackStack* fullStack = mFullStack.get();
-    if (!fullStack) {
-        return;
-    }
-
-    // NonOwnerPointer<IResourcePackRepository const> cannot be built from the
-    // derived type directly; cast to the base reference first.
-    auto const& baseRepo = static_cast<::IResourcePackRepository const&>(*repo);
-
-    // Only the resource pack goes onto the composed stack: that stack is the
-    // client's resource stack, and behaviour packs are resolved per world.
     auto pack = repo->getResourcePackSatisfiesPackId(
         PackIdVersion::fromString(kResourcePackIdVersion),
         false,
@@ -258,9 +260,22 @@ LL_TYPE_INSTANCE_HOOK(
             warned = true;
             diag("packs: resource pack not found while composing the stack");
         }
-        return;
+        return result;
     }
-    fullStack->add(PackInstance{pack, 0, false, nullptr}, baseRepo, false);
+
+    auto& entries = output.mStack.get();
+    for (auto const& instance : entries) {
+        if (instance.mPack.get().get() == pack.get()) {
+            return result; // already applied
+        }
+    }
+
+    // NonOwnerPointer<IResourcePackRepository const> cannot be built from the
+    // derived type directly; cast to the base reference first.
+    auto const& baseRepo = static_cast<::IResourcePackRepository const&>(*repo);
+    output.add(::PackInstance{pack, -1, false, nullptr}, baseRepo, false);
+    diag("packs: applied the resource pack to the client stack (" + std::to_string(entries.size()) + " entries)");
+    return result;
 }
 
 } // namespace
@@ -334,11 +349,12 @@ bool install() {
     diag("packs: user dir = " + users.string());
     diag("packs: resource dir = " + std::string{static_cast<std::string const&>(repo->getResourcePacksPath())});
 
-    ComposeFullStackHook::hook();
+    bool const hooked = ComposeStackHook::hook() == 0;
+    diag(hooked ? "packs: stack hook installed" : "packs: stack hook failed");
     return true;
 }
 
-void uninstall() { ComposeFullStackHook::unhook(); }
+void uninstall() { ComposeStackHook::unhook(); }
 
 } // namespace gi::pack
 
