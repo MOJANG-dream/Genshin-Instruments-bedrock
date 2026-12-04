@@ -388,31 +388,26 @@ LL_TYPE_INSTANCE_HOOK(
         return;
     }
     ::PackSettings* settings = settingsFor(*pack, *repo);
+    auto const&     baseRepo = static_cast<::IResourcePackRepository const&>(*repo);
 
-    auto pin = [&pack, settings](char const* label, ::std::unique_ptr<::ResourcePackStack>& stackPtr) {
+    auto pin = [&pack, &baseRepo, settings](char const* label, ::std::unique_ptr<::ResourcePackStack>& stackPtr) {
         if (!stackPtr) {
             diag(std::string{"packs: "} + label + " stack is null");
             return;
         }
         auto&  entries = stackPtr->mStack.get();
         size_t before  = entries.size();
-        bool   head    = !entries.empty() && entries.front().mPack.get().get() == pack.get();
-        if (!head) {
-            entries.erase(
-                std::remove_if(
-                    entries.begin(),
-                    entries.end(),
-                    [&pack](::PackInstance const& instance) { return instance.mPack.get().get() == pack.get(); }
-                ),
-                entries.end()
-            );
-            entries.insert(entries.begin(), ::PackInstance{pack, -1, false, settings});
+        bool   present = std::any_of(entries.begin(), entries.end(), [&pack](::PackInstance const& instance) {
+            return instance.mPack.get().get() == pack.get();
+        });
+        if (!present) {
+            stackPtr->add(::PackInstance{pack, -1, false, settings}, baseRepo, false);
         }
         char const* where = entries.empty() ? "empty"
                             : (entries.front().mPack.get().get() == pack.get() ? "head is the genshin pack" : "head is another pack");
         diag(
             std::string{"packs: "} + label + " stack " + std::to_string(before) + " -> " + std::to_string(entries.size())
-            + ", " + where
+            + (present ? " (already there), " : " (added), ") + where
         );
     };
 
