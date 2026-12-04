@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.7
+
+- 音效不再依赖资源包：`playFromMemory` 把 ogg 字节直接交给 `SoundEngine`（TACZ-Bedrock 的做法），
+  读的是 `<mod>/resource_packs/genshin_instruments/sounds/genshin/**/*.ogg`，字节按路径缓存并常驻
+  （引擎在返回后仍会流式读取）。事件通道（`playUI`）保留为兜底，只有字节读不到时才走。
+- 日志会写明走的是哪条路：`note ... (memory)` 或 `note ... (event fallback)`。
+
 ## 0.2.6
 
 - **删掉键盘打开**：`V` / `B` 两个快捷键整个移除，界面只能靠右键乐器物品打开
