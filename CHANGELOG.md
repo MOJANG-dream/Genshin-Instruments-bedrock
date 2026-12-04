@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4
+
+- **撤掉全部资源包栈注入**（`composeFullStack` / `_composeFullStack` 两个钩子都删除）。
+  0.2.3 的 `_composeFullStack` 钩子会让游戏在启动阶段崩溃，模组根本加载不起来；这条路
+  彻底放弃。
+- 不再复制资源包，也不再写任何世界文件。模组只把**行为包**放到开发包目录，用来注册
+  七个乐器物品——这是唯一还需要原生包的地方。
+- 物品图标与演奏音效改由模组自己实现（参考 TACZ-Bedrock 的做法），不再依赖
+  `item_texture.json` 与 `sound_definitions.json`。
+
 ## 0.2.3
 
 - 不再改世界文件：删除往 `world_resource_packs.json` / `world_behavior_packs.json` 里追加
