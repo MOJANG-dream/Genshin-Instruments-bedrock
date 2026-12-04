@@ -117,12 +117,10 @@ void resolveLanguage() {
     // The localization service is not necessarily populated when the mod is
     // enabled (it loads with the client resources), so never dereference it
     // blindly: a null here used to abort install() and leave the screen with no
-    // listeners at all.
-    auto const* language = getI18n().getCurrentLanguage();
-    if (!language) {
-        return;
-    }
-    auto const code = language->getFullLanguageCode();
+    // listeners at all.  getCurrentLanguage() hands out a gsl::not_null, which
+    // cannot be spelled as a plain pointer.
+    auto const language = getI18n().getCurrentLanguage();
+    auto const code     = language->getFullLanguageCode();
     gChinese = code.size() >= 2 && (code[0] == 'z' || code[0] == 'Z') && (code[1] == 'h' || code[1] == 'H');
 }
 
