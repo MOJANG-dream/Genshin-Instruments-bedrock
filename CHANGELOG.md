@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2
+
+修掉 0.2.0/0.2.1 里让 pin 永远回滚的校验 bug（这是「还是没材质没声音」的直接原因）：
+
+- 校验原来要求「重建后条目数 = 保留数 + 1」，但 `PackStack::add()` 对某些包会一次追加
+  不止一个条目（实测 `kept 63, rebuilt 65`），于是每次都判定失败并回滚，资源包从未真正
+  落到 stack[0]。
+- 现在只断言「栈非空且栈顶就是我们的包」；`hasResource` 的两条诊断也移到 pin 之前，
+  这样即使 pin 失败也能看出包内容是否可读；另加两条日志：`packs: resolved the pack
+  settings` / `packs: no pack settings`，以及 `after add() the top entry is ...`。
+
 ## 0.2.1
 
 排查用：pin 成功后直接问资源包自己有没有那两个文件。

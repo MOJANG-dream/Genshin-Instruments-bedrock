@@ -277,6 +277,18 @@ LL_TYPE_INSTANCE_HOOK(
         return result; // already pinned
     }
 
+    // What the pack itself can serve is worth knowing whether or not pinning works.
+    diag(
+        pack->hasResource(::Core::PathView{"textures/items/windsong_lyre.png"}, -1)
+            ? "packs: the pack serves its item textures"
+            : "packs: the pack does NOT serve its item textures"
+    );
+    diag(
+        pack->hasResource(::Core::PathView{"sounds/sound_definitions.json"}, -1)
+            ? "packs: the pack serves its sound definitions"
+            : "packs: the pack does NOT serve its sound definitions"
+    );
+
     // PackInstance cannot be copied (its PackReport ops are MCNAPI), so the
     // existing entries are remembered by pointer and rebuilt through add().
     struct Kept {
@@ -312,7 +324,16 @@ LL_TYPE_INSTANCE_HOOK(
         auto const& baseRepo = static_cast<::IResourcePackRepository const&>(*repo);
 
         ::PackSettings* settings = settingsFor(*pack, *repo);
+        diag(settings ? "packs: resolved the pack settings" : "packs: no pack settings (the pack would stay switched off)");
         output.add(::PackInstance{pack, -1, false, settings}, baseRepo, false);
+        if (!entries.empty()) {
+            auto const& top = entries.front();
+            diag(
+                "packs: after add() the top entry is "
+                + std::string{top.mPack.get().get() == pack.get() ? "the genshin pack" : "another pack"}
+                + ", settings " + (top.mPackSettings.get() ? "set" : "null")
+            );
+        }
         for (auto& k : kept) {
             if (!k.pack) {
                 continue;
@@ -320,7 +341,9 @@ LL_TYPE_INSTANCE_HOOK(
             output.add(::PackInstance{k.pack, k.subpack, k.dependent, k.settings}, baseRepo, k.dependent);
         }
         rebuiltSize = entries.size();
-        ok = !entries.empty() && entries.front().mPack.get().get() == pack.get() && rebuiltSize == kept.size() + 1;
+        // add() may append more than one entry for a pack (dependencies, subpacks), so the
+        // only thing worth asserting is that our pack ended up on top.
+        ok = !entries.empty() && entries.front().mPack.get().get() == pack.get() && rebuiltSize >= kept.size();
     } catch (...) {
         ok = false;
     }
@@ -332,16 +355,6 @@ LL_TYPE_INSTANCE_HOOK(
     }
 
     diag("packs: pinned the resource pack at stack[0] (" + std::to_string(entries.size()) + " entries)");
-    diag(
-        pack->hasResource(::Core::PathView{"textures/items/windsong_lyre.png"}, -1)
-            ? "packs: the pack serves its item textures"
-            : "packs: the pack does NOT serve its item textures"
-    );
-    diag(
-        pack->hasResource(::Core::PathView{"sounds/sound_definitions.json"}, -1)
-            ? "packs: the pack serves its sound definitions"
-            : "packs: the pack does NOT serve its sound definitions"
-    );
     return result;
 }
 
