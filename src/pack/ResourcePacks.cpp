@@ -331,7 +331,7 @@ LL_TYPE_INSTANCE_HOOK(
             diag(
                 "packs: after add() the top entry is "
                 + std::string{top.mPack.get().get() == pack.get() ? "the genshin pack" : "another pack"}
-                + ", settings " + (top.mPackSettings.get() ? "set" : "null")
+                + ", settings " + (top.mPackSettings != nullptr ? "set" : "null")
             );
         }
         for (auto& k : kept) {
