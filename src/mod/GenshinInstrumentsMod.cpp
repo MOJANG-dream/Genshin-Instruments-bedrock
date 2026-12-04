@@ -49,12 +49,7 @@ bool GenshinInstrumentsMod::load() {
 
     gConfig.transposeOctaves = std::clamp(gConfig.transposeOctaves, -2, 2);
 
-    logger.info(
-        "Genshin Instruments loaded: {} instruments, open key 0x{:X}, cycle key 0x{:X}",
-        gi::allInstruments().size(),
-        gConfig.openKey,
-        gConfig.cycleKey
-    );
+    logger.info("Genshin Instruments loaded: {} instruments", gi::allInstruments().size());
     return true;
 }
 

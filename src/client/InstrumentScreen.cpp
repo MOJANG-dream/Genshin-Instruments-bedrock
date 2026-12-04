@@ -114,7 +114,15 @@ bool preferChinese() { return gChinese; }
 
 void resolveLanguage() {
     gChinese = false;
-    auto const code = getI18n().getCurrentLanguage()->getFullLanguageCode();
+    // The localization service is not necessarily populated when the mod is
+    // enabled (it loads with the client resources), so never dereference it
+    // blindly: a null here used to abort install() and leave the screen with no
+    // listeners at all.
+    auto const* language = getI18n().getCurrentLanguage();
+    if (!language) {
+        return;
+    }
+    auto const code = language->getFullLanguageCode();
     gChinese = code.size() >= 2 && (code[0] == 'z' || code[0] == 'Z') && (code[1] == 'h' || code[1] == 'H');
 }
 
@@ -591,6 +599,11 @@ void openSceneOnClientThread(std::string instrumentId, int transposeOctaves) {
             return;
         }
 
+        // The client is fully up at this point, so the localization service can
+        // be read safely.
+        resolveLanguage();
+        diag(gChinese ? "open: language = zh" : "open: language = en");
+
         auto scene = clientInstance->getSceneFactory().createCommonDialogInfoScreen("Instrument", "");
         if (!scene) {
             diag("open: createCommonDialogInfoScreen returned null");
@@ -622,10 +635,10 @@ InstrumentScreen& InstrumentScreen::getInstance() {
 }
 
 bool InstrumentScreen::install() {
-    // Resolved once, here, so the render path never touches the localization
-    // service. A locale this build cannot read simply falls back to English.
-    resolveLanguage();
-    diag(gChinese ? "install: language = zh" : "install: language = en");
+    // The locale is resolved when the screen opens, not here: the localization
+    // service is still empty while the mod is being enabled, and touching it at
+    // that point used to abort install() before a single listener was added.
+    diag("install: begin");
 
     // hook() returns 0 on success; a failed hook is silent otherwise, and the
     // screen then only shows the borrowed vanilla dialog.
@@ -801,6 +814,7 @@ bool InstrumentScreen::install() {
         clearLocked();
     }));
 
+    diag("install: listeners = " + std::to_string(gListeners.size()));
     return true;
 }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.6
+
+- **删掉键盘打开**：`V` / `B` 两个快捷键整个移除，界面只能靠右键乐器物品打开
+  （`Config.h` 里的 `enableKeybind` / `openKey` / `enableCycleKey` / `cycleKey` 一并删除）。
+- **修 UI 不再出现**：`install()` 以前在启用阶段就读本地化服务
+  （`getI18n().getCurrentLanguage()->getFullLanguageCode()`），那时语言表还是空的，空指针
+  直接把 install() 打断——三个场景钩子和四个渲染/输入监听器一个都没装上，于是右键只弹出
+  一个空的对话框。现在语言在 `open()` 里解析（那时客户端已就绪），install 只装监听器。
+- **物品回来了**：行为包仍复制到每个 profile 的 `development_behavior_packs`（物品注册靠它），
+  资源包继续待在 `<mod>/resource_packs/` 让 LeviLamina 自己扫描。
+- 新增 `[gi] install: begin` / `install: listeners = N` / `open: language = zh|en` 日志，
+  下一步能直接看出是没装监听器还是没画。
+
 ## 0.2.5
 
 - **找到真正的原因**：LeviLamina 启动时会扫描每个 mod 目录下的

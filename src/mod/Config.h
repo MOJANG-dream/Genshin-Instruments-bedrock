@@ -10,10 +10,6 @@ struct Config {
     int version = 1;
 
     // --- how the instrument screen is opened ---------------------------------
-    bool enableKeybind      = true;  // open with a keyboard shortcut
-    int  openKey            = 0x56;  // 'V'
-    bool enableCycleKey     = true;  // cycle instruments without opening the UI
-    int  cycleKey           = 0x42;  // 'B'
     bool enableItemTrigger  = true;  // right-click an instrument item (needs the BP)
     std::string defaultInstrument = "windsong_lyre";
 
