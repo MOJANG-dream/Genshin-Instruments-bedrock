@@ -50,15 +50,17 @@ target("genshin-instruments")
     add_includedirs("src")
 
 -- Ship the resource/behaviour packs next to the built binary.  Only the client
--- needs them: the server side never loads textures or sounds.
+-- needs them: the server side never loads textures or sounds.  The folder names
+-- are what LeviLamina scans at start-up, i.e. <mod dir>/resource_packs/<pack>
+-- and <mod dir>/behavior_packs/<pack> -- no code has to register them.
 if is_config("target_type", "client") then
     after_build(function(target)
-        local src = path.join(os.projectdir(), "data", "packs")
-        if not os.isdir(src) then
+        local root = path.join(os.projectdir(), "data", "packs")
+        if not os.isdir(root) then
             return
         end
         local outputdir = path.join(os.projectdir(), "bin", target:name())
-        os.mkdir(outputdir)
-        os.cp(src, path.join(outputdir, "packs"))
+        os.cp(path.join(root, "RP", "genshin_instruments"), path.join(outputdir, "resource_packs", "genshin_instruments"))
+        os.cp(path.join(root, "BP", "genshin_instruments"), path.join(outputdir, "behavior_packs", "genshin_instruments"))
     end)
 end

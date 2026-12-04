@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.5
+
+- **找到真正的原因**：LeviLamina 启动时会扫描每个 mod 目录下的
+  `resource_packs/<pack>` 与 `behavior_packs/<pack>`（TACZ-Bedrock 的 `xmake.lua` 就是
+  这么打的包，日志里也显示为 `@ ./mods/tacz/resource_packs/tacz_rp`）。我们之前把包塞在
+  `packs/RP/...`、再靠自己复制到 profile、再往包栈里注入，全都绕过了这个约定。
+- 打包布局改为 `<mod dir>/resource_packs/genshin_instruments` 与
+  `<mod dir>/behavior_packs/genshin_instruments`（`xmake.lua` 的 `after_build`）。
+- `ResourcePacks.cpp` 不再复制文件、不再写世界、不再挂钩子，只打印它看到了哪两个包。
+  模组加载不再有任何原生栈操作，0.2.3 崩溃的原因也随之消失。
+
 ## 0.2.4
 
 - **撤掉全部资源包栈注入**（`composeFullStack` / `_composeFullStack` 两个钩子都删除）。
