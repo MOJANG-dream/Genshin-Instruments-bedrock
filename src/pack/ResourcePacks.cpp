@@ -19,9 +19,11 @@
 #include "mc/resources/ResourcePackSelectionPolicy.h"
 #include "mc/resources/ResourcePackStack.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -127,7 +129,7 @@ std::string packEntry(char const* id, char const* version) {
 // Appends the entry to a pack list, keeping whatever else is already enabled
 // there. The files are small flat arrays, so they are edited as text instead of
 // pulling a JSON library into the build.
-bool ensurePackInList(std::filesystem::path const& list, char const* id, char const* version) {
+[[maybe_unused]] bool ensurePackInList(std::filesystem::path const& list, char const* id, char const* version) {
     std::string text;
     if (std::ifstream in{list, std::ios::binary}; in) {
         text.assign(std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{});
@@ -166,7 +168,7 @@ bool ensurePackInList(std::filesystem::path const& list, char const* id, char co
     return true;
 }
 
-void enablePacksInWorlds(std::filesystem::path const& users) {
+[[maybe_unused]] void enablePacksInWorlds(std::filesystem::path const& users) {
     if (users.empty()) {
         return;
     }
@@ -358,6 +360,66 @@ LL_TYPE_INSTANCE_HOOK(
     return result;
 }
 
+// composeFullStack builds a temporary stack for its caller; what the client
+// actually loads from are the manager's own global/level stacks. Put the pack at
+// the head of both so whichever one the platform uses already contains it.
+LL_TYPE_INSTANCE_HOOK(
+    ManagerRestackHook,
+    HookPriority::High,
+    ResourcePackManager,
+    &ResourcePackManager::_composeFullStack,
+    void
+) {
+    origin();
+
+    if (!ll::service::bedrock::getClientInstance()) {
+        return;
+    }
+    auto repo = ll::service::bedrock::getResourcePackRepository(true);
+    if (!repo) {
+        return;
+    }
+    auto pack = repo->getResourcePackSatisfiesPackId(
+        PackIdVersion::fromString(kResourcePackIdVersion),
+        false,
+        ::ResourcePackSelectionPolicy::PreferDevelopmentIfSameOrNewer
+    );
+    if (!pack) {
+        return;
+    }
+    ::PackSettings* settings = settingsFor(*pack, *repo);
+
+    auto pin = [&pack, settings](char const* label, ::std::unique_ptr<::ResourcePackStack>& stackPtr) {
+        if (!stackPtr) {
+            diag(std::string{"packs: "} + label + " stack is null");
+            return;
+        }
+        auto&  entries = stackPtr->mStack.get();
+        size_t before  = entries.size();
+        bool   head    = !entries.empty() && entries.front().mPack.get().get() == pack.get();
+        if (!head) {
+            entries.erase(
+                std::remove_if(
+                    entries.begin(),
+                    entries.end(),
+                    [&pack](::PackInstance const& instance) { return instance.mPack.get().get() == pack.get(); }
+                ),
+                entries.end()
+            );
+            entries.insert(entries.begin(), ::PackInstance{pack, -1, false, settings});
+        }
+        char const* where = entries.empty() ? "empty"
+                            : (entries.front().mPack.get().get() == pack.get() ? "head is the genshin pack" : "head is another pack");
+        diag(
+            std::string{"packs: "} + label + " stack " + std::to_string(before) + " -> " + std::to_string(entries.size())
+            + ", " + where
+        );
+    };
+
+    pin("global", mGlobalStack);
+    pin("level", mLevelStack);
+}
+
 } // namespace
 
 bool install() {
@@ -413,9 +475,8 @@ bool install() {
         copyIntoProfiles(packs / "RP" / "genshin_instruments", users, "resource_packs");
         copyIntoProfiles(packs / "BP" / "genshin_instruments", users, "development_behavior_packs");
         copyIntoProfiles(packs / "BP" / "genshin_instruments", users, "behavior_packs");
-        // The world settings decide what the client applies, so list the packs in
-        // every world that exists under these profiles.
-        enablePacksInWorlds(users);
+        // The world files are left alone on purpose: every other LeviLamina mod
+        // makes its packs available without editing what a world has enabled.
         changed = true;
     }
 
@@ -431,10 +492,15 @@ bool install() {
 
     bool const hooked = ComposeStackHook::hook() == 0;
     diag(hooked ? "packs: stack hook installed" : "packs: stack hook failed");
+    bool const restacked = ManagerRestackHook::hook() == 0;
+    diag(restacked ? "packs: manager hook installed" : "packs: manager hook failed");
     return true;
 }
 
-void uninstall() { ComposeStackHook::unhook(); }
+void uninstall() {
+    ManagerRestackHook::unhook();
+    ComposeStackHook::unhook();
+}
 
 } // namespace gi::pack
 

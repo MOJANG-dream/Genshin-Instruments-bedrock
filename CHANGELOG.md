@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.3
+
+- 不再改世界文件：删除往 `world_resource_packs.json` / `world_behavior_packs.json` 里追加
+  条目的逻辑（其它 LeviLamina 模组都不这么干）。资源包只出现在玩家自己的
+  `resource_packs/` 与 `development_resource_packs/` 目录里。
+- 新增 `ResourcePackManager::_composeFullStack` 钩子：在引擎重建完自己的栈之后，把我们的
+  资源包直接插到 `mGlobalStack` 与 `mLevelStack` 的头部（若已在头部则不动），并记录
+  `packs: global stack A -> B, head is ...` / `packs: level stack A -> B, ...`。
+  之前只改 `composeFullStack` 的输出（临时栈），引擎真正加载的其实是这两个成员栈。
+- 0.2.2 的日志已经证明：包内容可读（`the pack serves its item textures` /
+  `its sound definitions` 都是真），包也确实进到了 `composeFullStack` 的输出栈顶，
+  但 `PackSettings` 为 null —— 引擎按「未启用」处理。
+
 ## 0.2.2
 
 修掉 0.2.0/0.2.1 里让 pin 永远回滚的校验 bug（这是「还是没材质没声音」的直接原因）：
