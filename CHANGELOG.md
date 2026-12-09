@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.9
+
+- 物品图标按 1.21.80 的写法：`minecraft:icon` 改为 `{"textures": {"default": ...}}`，
+  `format_version` 提到 `1.21.80`，`menu_category` 改为 `equipment`（和 TACZ-Bedrock 的物品一致）。
+- 物品名交给语言文件：`minecraft:display_name` 用 `item.genshin:<id>.name`，中英文由 RP 的
+  `texts/*.lang` 决定，不再硬编码英文。
+- 背包里每个物品只对应一种琴（0.2.8 已删掉 Tab 切换）。
+
 ## 0.2.8
 
 - 资源包真正落地：除了留在 mod 目录，现在还会复制到每个存档 profile 的

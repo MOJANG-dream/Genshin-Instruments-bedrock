@@ -205,16 +205,18 @@ def write_items() -> None:
         write_json(
             BP / "items" / f"{item_id}.json",
             {
-                "format_version": "1.21.10",
+                # 1.21.80+: icon paths live under "textures"/"default" and the
+                # display name is looked up through the resource pack lang files,
+                # which is how TACZ-Bedrock's items are written.
+                "format_version": "1.21.80",
                 "minecraft:item": {
                     "description": {
                         "identifier": f"genshin:{item_id}",
-                        "menu_category": {"category": "items"},
+                        "menu_category": {"category": "equipment"},
                     },
                     "components": {
-                        # "texture" is the 1.21.10 form; newer engines accept it too.
-                        "minecraft:icon": {"texture": f"genshin_{item_id}"},
-                        "minecraft:display_name": {"value": name},
+                        "minecraft:icon": {"textures": {"default": f"genshin_{item_id}"}},
+                        "minecraft:display_name": {"value": f"item.genshin:{item_id}.name"},
                         "minecraft:max_stack_size": 1,
                         "minecraft:hand_equipped": True,
                         "minecraft:use_modifiers": {"use_duration": 3600.0, "movement_modifier": 1.0},
