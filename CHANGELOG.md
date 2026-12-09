@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- 不再由模组自己去注册/复制资源包：LeviLamina 启动时会把 `<mod>/resource_packs` 与
+  `<mod>/behavior_packs` 当成包来源并自动入栈（这是 TACZ 的做法）。之前那套
+  `addCustomResourcePackPath` + 往玩家目录复制，等于把同一个包登记了多次，反而让引擎
+  用不上模组目录里那份。
+- 因此不再需要手动在世界上启用资源包/行为包，也不会再写存档的包列表。
+
 ## 0.3.3
 
 - 长按不再重复播放：Windows 在按住按键时会持续发送 key-down，之前每收到一次就重播一遍采样；
