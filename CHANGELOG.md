@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- 长按有长音了：按下先播一次采样，按住超过 260 ms 转成循环播放（`SoundSystemBase::playAt` 的
+  `loopCount`），松开立刻停（`SoundSystemBase::stop`）——和 Java 版按住不放的效果一致。
+  走的是 `loadFromMemory` + `playAt`，和 TACZ-Bedrock 同一套接口。
+- 界面按 Java 版重排：每列顶部一个谱号（低音/中音/高音，按列的八度排），谱线背景在键下面，
+  琴键改成正 30×30 的方块，边距收紧，面板随乐器行数伸缩。
+
 ## 0.3.0
 
 - 界面改用 Java 版的美术：把上游 `textures/gui/genshinstrument` 的 53 张贴图打进资源包，

@@ -106,9 +106,9 @@ constexpr Rgb kNote{0.80f, 0.82f, 0.86f};
 
 mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
-constexpr float kCellW = 34.f, kCellH = 26.f, kGap = 4.f;
+constexpr float kCellW = 30.f, kCellH = 30.f, kGap = 3.f;
 constexpr float kStrideX = kCellW + kGap, kStrideY = kCellH + kGap;
-constexpr float kPad = 16.f, kHeaderH = 48.f, kFooterH = 22.f;
+constexpr float kPad = 14.f, kHeaderH = 44.f, kClefH = 44.f, kFooterH = 26.f;
 
 // The mod speaks the language the game runs in: Chinese when the game locale is
 // Chinese, English for every other language (Bedrock falls back to en_US for the
@@ -142,14 +142,17 @@ float gridHeightFor(gi::InstrumentDef const& def) {
 
 float panelWidthFor(gi::InstrumentDef const& def) { return gridWidthFor(def) + kPad * 2.f; }
 
-float panelHeightFor(gi::InstrumentDef const& def) { return kHeaderH + gridHeightFor(def) + kFooterH; }
+float panelHeightFor(gi::InstrumentDef const& def) {
+    return kHeaderH + kClefH + gridHeightFor(def) + kFooterH;
+}
 
 struct Geometry {
     float left, top;
     float panelW, panelH, gridH;
     int   rows, cols;
     float gridX() const { return left + kPad; }
-    float gridY() const { return top + kHeaderH; }
+    float clefY() const { return top + kHeaderH; }
+    float gridY() const { return top + kHeaderH + kClefH; }
     float cellX(int col) const { return gridX() + static_cast<float>(col) * kStrideX; }
     float cellY(int row) const { return gridY() + static_cast<float>(row) * kStrideY; }
 };
@@ -267,6 +270,7 @@ bool ownsTopLocked() {
 
 // Drops everything the input path owns.
 void resetInputLocked() {
+    releaseAllNotes();
     gPressed.reset();
     gHover         = -1;
     gLastMouseCell = -1;
@@ -320,6 +324,14 @@ void playCellLocked(int cell, int transpose) {
     }
 }
 
+void pressCellLocked(int cell, int transpose) {
+    if (auto* def = gi::findInstrument(gInstrumentId)) {
+        pressNote(*def, cell, transpose, 1.0f);
+    } else {
+        pressNote(gi::instrumentAt(0), cell, transpose, 1.0f);
+    }
+}
+
 void closeLocked() {
     if (!gScene || gClosing) {
         return; // idempotent, or a pop is already in flight
@@ -353,10 +365,11 @@ std::pair<float, float> toGuiLocked(float x, float y) {
 void consumeInputLocked(ScreenView& view) {
     for (auto const& note : gNotes) {
         if (note.down) {
-            playCellLocked(note.cell, note.transpose);
+            pressCellLocked(note.cell, note.transpose);
             gPressed.set(static_cast<size_t>(note.cell));
         } else {
             gPressed.reset(static_cast<size_t>(note.cell));
+            releaseNote(note.cell);
         }
     }
     gNotes.clear();
@@ -367,6 +380,13 @@ void consumeInputLocked(ScreenView& view) {
             playCellLocked(cell, liveTransposeLocked());
         }
         gLastMouseCell = cell; // leaving the grid (-1) re-arms the same cell
+    }
+
+    // A key that is still held turns its one-shot sample into a sustained note.
+    for (int cell = 0; cell < gi::kCells; ++cell) {
+        if (gPressed.test(static_cast<size_t>(cell))) {
+            holdNote(cell);
+        }
     }
 
     gHover = gCursorValid ? cellAtPoint(view, gCursorX, gCursorY) : -1;
@@ -413,6 +433,20 @@ void drawTexture(
     ctx.flushImages(mce::Color{1.f, 1.f, 1.f, 1.f}, alpha, HashedString{"ui_textured_and_glcolor"});
 }
 
+std::string clefPathFor(gi::InstrumentDef const& def, int col) {
+    if (def.percussion) {
+        return "textures/gui/genshinstrument/background/clef/bass.png";
+    }
+    int const cols = gi::colsOf(def);
+    char const* name = "treble";
+    if (col == 0) {
+        name = "bass";
+    } else if (cols > 2 && col == 1) {
+        name = "alto";
+    }
+    return "textures/gui/genshinstrument/background/clef/" + std::string{name} + ".png";
+}
+
 std::string keyArtPath(gi::InstrumentDef const& def, bool active, bool hovered) {
     char const* state = active ? "pressed" : (hovered ? "hovered" : "released");
     return "textures/gui/genshinstrument/instrument/" + std::string{def.id} + "/note/note/" + state + ".png";
@@ -432,12 +466,22 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     bool const        zh    = preferChinese();
     std::string const title = zh ? std::string{def.nameZh} : std::string{def.displayName};
     float const       nameSize = title.size() > 18 ? 0.95f : 1.3f;
-    drawLabel(ctx, geo.left + kPad, geo.top + 8.f, geo.panelW - kPad * 2.f, title, kText, ::ui::TextAlignment::Left, nameSize);
-    drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 27.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
+    drawLabel(ctx, geo.left + kPad, geo.top + 7.f, geo.panelW - kPad * 2.f, title, kText, ::ui::TextAlignment::Left, nameSize);
+    drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 24.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
     // Grid: col 0 is the left (lowest) octave; row 0 is the top row, so pitch
     // ascends upward inside a column and the bottom row is C. The djem djem
     // drum is laid out as its two recorded rows instead.
+    // Each column is one octave: the clef on top, the staff behind the keys.
+    // Treble sits highest, bass lowest, exactly like the Java screen orders them.
+    if (cfg.showBackground) {
+        for (int col = 0; col < geo.cols; ++col) {
+            if (auto clef = uiTexture(ctx, clefPathFor(def, col))) {
+                drawTexture(ctx, *clef, geo.cellX(col), geo.clefY(), kCellW, kClefH, 0.95f);
+            }
+        }
+    }
+
     // One staff strip per column, the way the Java screen backs each octave.
     if (cfg.showBackground && !def.percussion) {
         if (auto staff = uiTexture(ctx, "textures/gui/genshinstrument/background/staff.png")) {
@@ -487,7 +531,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     }
 
     // One footer line, in the language the game runs in.
-    float const footerY = geo.top + kHeaderH + geo.gridH;
+    float const footerY = geo.top + kHeaderH + kClefH + geo.gridH;
     drawLabel(
         ctx,
         geo.left + kPad,
