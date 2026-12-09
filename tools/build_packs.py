@@ -200,6 +200,17 @@ def write_lang() -> None:
         path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
+def copy_gui_textures() -> None:
+    """Bring the Java mod's GUI art over so the screen can draw the real keys."""
+    source = SRC / "textures" / "gui" / "genshinstrument"
+    if not source.is_dir():
+        print("  gui textures: none in the java assets")
+        return
+    target = RP / "textures" / "gui" / "genshinstrument"
+    shutil.copytree(source, target, dirs_exist_ok=True)
+    print(f"  gui textures: {len(list(target.rglob('*.png')))} png")
+
+
 def write_items() -> None:
     for item_id, name, _zh, _icon in ITEMS:
         write_json(
@@ -239,6 +250,7 @@ def main() -> None:
     write_manifests()
     write_items()
     write_lang()
+    copy_gui_textures()
 
     ogg_count = len(list(RP.rglob("*.ogg")))
     print(f"packs written to {DST}")

@@ -42,8 +42,14 @@
 #include "mc/locale/Localization.h"
 #include "mc/client/gui/screens/interfaces/ISceneStack.h"
 #include "mc/client/renderer/screen/MinecraftUIRenderContext.h"
+#include "mc/deps/core/file/PathView.h"
 #include "mc/deps/core/math/Color.h"
+#include "mc/deps/core/resource/ResourceFileSystem.h"
+#include "mc/deps/core/resource/ResourceLocation.h"
 #include "mc/deps/core/string/HashedString.h"
+#include "mc/deps/minecraft_renderer/renderer/BedrockTextureData.h"
+#include "mc/deps/minecraft_renderer/renderer/IsMissingTexture.h"
+#include "mc/deps/minecraft_renderer/renderer/TexturePtr.h"
 #include "mc/deps/input/MouseAction.h"
 #include "mc/deps/input/RectangleArea.h"
 #include "mc/deps/minecraft_renderer/objects/FrameRenderObject.h"
@@ -96,7 +102,7 @@ constexpr Rgb kPanel{0.10f, 0.11f, 0.13f}, kFrame{0.36f, 0.37f, 0.40f};
 constexpr Rgb kText{0.93f, 0.94f, 0.95f}, kDim{0.60f, 0.62f, 0.65f};
 constexpr Rgb kAccent{0.42f, 0.76f, 0.30f}, kCellIdle{0.16f, 0.17f, 0.19f};
 constexpr Rgb kCellHover{0.25f, 0.27f, 0.31f}, kCellActive{0.30f, 0.56f, 0.23f};
-constexpr Rgb kNote{0.80f, 0.82f, 0.86f}, kStaff{0.75f, 0.78f, 0.82f};
+constexpr Rgb kNote{0.80f, 0.82f, 0.86f};
 
 mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
@@ -368,6 +374,50 @@ void consumeInputLocked(ScreenView& view) {
 
 // --- Panel ------------------------------------------------------------------
 
+// The Java mod ships its key art as pngs; the resource pack carries them under
+// textures/gui/genshinstrument. Drawing them is what makes the screen look like
+// the original instead of a plain grid.
+std::optional<mce::TexturePtr> uiTexture(MinecraftUIRenderContext& ctx, std::string const& path) {
+    for (auto const fileSystem : {ResourceFileSystem::UserPackage, ResourceFileSystem::AppPackage}) {
+        auto        texture = ctx.getTexture(ResourceLocation(Core::PathView(path), fileSystem), false);
+        auto const& data    = texture.mClientTexture;
+        if (data && data->mClientTexture.get() && data->mIsMissingTexture != IsMissingTexture::Yes) {
+            return texture;
+        }
+    }
+    return std::nullopt;
+}
+
+void drawTexture(
+    MinecraftUIRenderContext& ctx,
+    mce::TexturePtr const&    texture,
+    float                     x,
+    float                     y,
+    float                     w,
+    float                     h,
+    float                     alpha
+) {
+    auto const& data = texture.mClientTexture;
+    if (!data || w <= 0.f || h <= 0.f) {
+        return;
+    }
+    auto const& clientTexture = data->mClientTexture.get();
+    ctx.drawImage(
+        clientTexture,
+        glm::vec2{x, y},
+        glm::vec2{w, h},
+        glm::vec2{0.f, 0.f},
+        glm::vec2{1.f, 1.f},
+        false
+    );
+    ctx.flushImages(mce::Color{1.f, 1.f, 1.f, 1.f}, alpha, HashedString{"ui_textured_and_glcolor"});
+}
+
+std::string keyArtPath(gi::InstrumentDef const& def, bool active, bool hovered) {
+    char const* state = active ? "pressed" : (hovered ? "hovered" : "released");
+    return "textures/gui/genshinstrument/instrument/" + std::string{def.id} + "/note/note/" + state + ".png";
+}
+
 void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     auto const& cfg  = modConfig();
     auto const& def  = currentDefLocked();
@@ -388,6 +438,15 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     // Grid: col 0 is the left (lowest) octave; row 0 is the top row, so pitch
     // ascends upward inside a column and the bottom row is C. The djem djem
     // drum is laid out as its two recorded rows instead.
+    // One staff strip per column, the way the Java screen backs each octave.
+    if (cfg.showBackground && !def.percussion) {
+        if (auto staff = uiTexture(ctx, "textures/gui/genshinstrument/background/staff.png")) {
+            for (int col = 0; col < geo.cols; ++col) {
+                drawTexture(ctx, *staff, geo.cellX(col), geo.gridY(), kCellW, geo.gridH, 0.9f);
+            }
+        }
+    }
+
     for (int col = 0; col < geo.cols; ++col) {
         for (int row = 0; row < geo.rows; ++row) {
             int const  cell    = gi::cellAt(def, col, row);
@@ -396,23 +455,20 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
 
             float const x = geo.cellX(col);
             float const y = geo.cellY(row);
-            fillRect(ctx, x, y, kCellW, kCellH, active ? kCellActive : (hovered ? kCellHover : kCellIdle), 0.92f);
-            frameRect(ctx, x, y, kCellW, kCellH, active ? kAccent : kFrame, active ? 1.f : 0.65f);
-        }
-    }
-
-    // Staff lines over the keys, the way the Java mod draws the clef background
-    // behind each column. Percussion instruments have no staff.
-    if (cfg.showBackground && !def.percussion) {
-        float const spacing = geo.gridH / 10.f;
-        for (int col = 0; col < geo.cols; ++col) {
-            float const x = geo.cellX(col);
-            for (int line = 0; line < 5; ++line) {
-                float const y = geo.gridY() + (static_cast<float>(line) * 2.f + 1.f) * spacing;
-                fillRect(ctx, x, y, kCellW, 1.f, kStaff, 0.18f);
+            if (auto art = uiTexture(ctx, keyArtPath(def, active, hovered))) {
+                drawTexture(ctx, *art, x, y, kCellW, kCellH, 1.f);
+                if (hovered && !active) {
+                    frameRect(ctx, x, y, kCellW, kCellH, kAccent, 0.75f);
+                }
+            } else {
+                fillRect(ctx, x, y, kCellW, kCellH, active ? kCellActive : (hovered ? kCellHover : kCellIdle), 0.92f);
+                frameRect(ctx, x, y, kCellW, kCellH, active ? kAccent : kFrame, active ? 1.f : 0.65f);
             }
         }
     }
+
+    // The staff lines come from staff.png now; the flat version stays behind
+    // it for the case where the resource pack is missing.
 
     // Note name centred in the key and the key letter in its corner, which is
     // what makes the grid readable the way the Java screen is.

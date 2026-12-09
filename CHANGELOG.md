@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- 界面改用 Java 版的美术：把上游 `textures/gui/genshinstrument` 的 53 张贴图打进资源包，
+  每列的谱线背景用 `background/staff.png`，每个琴键用对应乐器的 `note/note/{released,hovered,pressed}.png`，
+  按下/悬停会换图；贴图缺失时仍用原来的矩形兜底。
+- 物品沿用 0.2.9 的 1.21.80 写法。
+
 ## 0.2.9
 
 - 物品图标按 1.21.80 的写法：`minecraft:icon` 改为 `{"textures": {"default": ...}}`，
