@@ -106,9 +106,9 @@ constexpr Rgb kNote{0.80f, 0.82f, 0.86f};
 
 mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
-constexpr float kCellW = 30.f, kCellH = 30.f, kGap = 3.f;
+constexpr float kCellW = 27.f, kCellH = 27.f, kGap = 6.f;
 constexpr float kStrideX = kCellW + kGap, kStrideY = kCellH + kGap;
-constexpr float kPad = 14.f, kHeaderH = 44.f, kClefH = 44.f, kFooterH = 26.f;
+constexpr float kPad = 14.f, kHeaderH = 40.f, kClefH = 34.f, kFooterH = 26.f;
 
 // The mod speaks the language the game runs in: Chinese when the game locale is
 // Chinese, English for every other language (Bedrock falls back to en_US for the
@@ -198,6 +198,7 @@ int                     gHover{-1}; // cell under the cursor, -1 outside
 // too; a key already held when the screen opened still gets its release through
 // and cannot stay stuck after the screen closes.
 std::bitset<256> gSwallowedDown{};
+std::bitset<256> gKeyDown{}; // keys currently held (input repeat filter)
 
 bool  gLeftDown{false};
 bool  gCursorValid{false};
@@ -279,6 +280,7 @@ void resetInputLocked() {
     gShiftHeld     = false;
     gAltHeld       = false;
     gSwallowedDown.reset();
+    gKeyDown.reset();
     gNotes.clear();
     gPendingClick.reset();
 }
@@ -470,7 +472,16 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     if (cfg.showBackground) {
         for (int col = 0; col < geo.cols; ++col) {
             if (auto clef = uiTexture(ctx, clefPathFor(def, col))) {
-                drawTexture(ctx, *clef, geo.cellX(col), geo.clefY(), kCellW, kClefH, 0.95f);
+                float const clefSize = kCellW * 1.15f;
+                drawTexture(
+                    ctx,
+                    *clef,
+                    geo.cellX(col) + (kCellW - clefSize) / 2.f,
+                    geo.clefY() + (kClefH - clefSize) / 2.f,
+                    clefSize,
+                    clefSize,
+                    0.95f
+                );
             }
         }
     }
@@ -853,12 +864,25 @@ bool InstrumentScreen::install() {
             break;
         }
 
+        // Windows keeps sending key-down while a key is held; without this filter every repeat
+        // started the sample again, which is why a long press sounded like it kept re-playing.
+        if (down && tracked) {
+            if (gKeyDown.test(slot)) {
+                event.cancel();
+                return;
+            }
+            gKeyDown.set(slot);
+        }
+
         int const cell = gi::cellForKeyCode(currentDefLocked(), key);
         if (cell >= 0 && gNotes.size() < kMaxQueuedNotes) {
             gNotes.push_back({cell, liveTransposeLocked(), down});
         }
 
         if (!down) {
+            if (tracked) {
+                gKeyDown.reset(slot);
+            }
             if (tracked && gSwallowedDown.test(slot)) {
                 gSwallowedDown.reset(slot);
                 event.cancel(); // release of a press this screen ate

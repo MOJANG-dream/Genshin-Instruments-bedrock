@@ -11,7 +11,7 @@ struct Config {
 
     // --- how the instrument screen is opened ---------------------------------
     bool enableItemTrigger  = true;  // right-click an instrument item (needs the BP)
-    bool autoEnableInWorlds = true;  // add both packs to every world's pack lists
+    bool autoEnableInWorlds = false; // add both packs to every world's pack lists
     std::string defaultInstrument = "windsong_lyre";
 
     // --- playback ------------------------------------------------------------
