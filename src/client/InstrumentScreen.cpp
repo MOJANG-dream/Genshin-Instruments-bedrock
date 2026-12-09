@@ -314,19 +314,6 @@ void playCellLocked(int cell, int transpose) {
     }
 }
 
-void cycleInstrumentLocked() {
-    auto const instruments = gi::allInstruments();
-    int const  count       = static_cast<int>(instruments.size());
-    if (count <= 0) {
-        return;
-    }
-    int const current = gi::instrumentIndex(gInstrumentId);
-    int const next    = current < 0 ? 0 : (current + 1) % count;
-    gInstrumentId     = std::string{instruments[static_cast<size_t>(next)].id};
-    gPressed.reset(); // the held notes belonged to the previous instrument
-    gNotes.clear();
-}
-
 void closeLocked() {
     if (!gScene || gClosing) {
         return; // idempotent, or a pop is already in flight
@@ -391,21 +378,11 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     }
     frameRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kFrame);
 
-    // Header: localised instrument name, cycle hint, live transpose on the right.
+    // Header: localised instrument name and live transpose on the right.
     bool const        zh    = preferChinese();
     std::string const title = zh ? std::string{def.nameZh} : std::string{def.displayName};
     float const       nameSize = title.size() > 18 ? 0.95f : 1.3f;
     drawLabel(ctx, geo.left + kPad, geo.top + 8.f, geo.panelW - kPad * 2.f, title, kText, ::ui::TextAlignment::Left, nameSize);
-    drawLabel(
-        ctx,
-        geo.left + kPad,
-        geo.top + 29.f,
-        geo.panelW * 0.55f,
-        zh ? std::string{"Tab 切换乐器"} : std::string{"Tab: next instrument"},
-        kDim,
-        ::ui::TextAlignment::Left,
-        0.8f
-    );
     drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 27.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
     // Grid: col 0 is the left (lowest) octave; row 0 is the top row, so pitch
@@ -460,8 +437,8 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
         geo.left + kPad,
         footerY + 4.f,
         geo.panelW - kPad * 2.f,
-        zh ? std::string{"Esc 关闭    Shift/Alt 移调    Tab 切换"}
-           : std::string{"Esc close   Shift/Alt transpose   Tab next"},
+        zh ? std::string{"Esc 关闭    Shift/Alt 移调"}
+           : std::string{"Esc close   Shift/Alt transpose"},
         kDim,
         ::ui::TextAlignment::Center,
         0.8f
@@ -800,10 +777,8 @@ bool InstrumentScreen::install() {
         if (tracked) {
             gSwallowedDown.set(slot);
         }
-        if (key == 0x1b) {        // Esc
+        if (key == 0x1b) { // Esc
             closeLocked();
-        } else if (key == 0x09) { // Tab: next instrument
-            cycleInstrumentLocked();
         }
     }));
 

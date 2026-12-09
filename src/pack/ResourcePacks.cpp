@@ -79,10 +79,10 @@ void copyIntoProfiles(
 
 } // namespace
 
-// The resource pack travels next to the mod ( <mod>/resource_packs/<pack> ), which
-// is where LeviLamina looks for it, so nothing here has to register it.  The
-// behaviour pack is different: it only counts once the game scans the development
-// folder, so it is copied next to every profile that has a com.mojang folder.
+// Both packs are copied next to every profile that has a com.mojang folder.  The
+// mod folder itself ( <mod>/resource_packs/<pack> ) is not enough: the game only
+// picks up a pack once it sits in a folder it scans, which is why the item icons
+// stayed missing while the sounds worked (they are read straight from the files).
 bool install() {
     auto mod = ll::mod::NativeMod::current();
     if (!mod) {
@@ -90,32 +90,48 @@ bool install() {
     }
 
     auto const root = mod->getModDir();
-    bool       rp   = std::filesystem::is_directory(root / "resource_packs" / "genshin_instruments");
-    diag(std::string{"packs: resource pack next to the mod = "} + (rp ? "yes" : "no"));
-
+    auto const resource = root / "resource_packs" / "genshin_instruments";
     auto const behavior = root / "behavior_packs" / "genshin_instruments";
-    if (!std::filesystem::is_directory(behavior)) {
-        diag("packs: the bundled behaviour pack is missing");
-        return true;
-    }
+
+    bool const hasResource = std::filesystem::is_directory(resource);
+    bool const hasBehavior = std::filesystem::is_directory(behavior);
+    diag(std::string{"packs: bundled resources = "} + (hasResource ? "yes" : "no")
+         + ", behaviour = " + (hasBehavior ? "yes" : "no"));
 
     auto repo = ll::service::bedrock::getResourcePackRepository(true);
     if (!repo) {
         return true;
     }
 
-    auto const&  devBehavior   = repo->getDevelopmentBehaviorPacksPath();
-    auto const&  behaviorPacks = repo->getBehaviorPacksPath();
-    std::string  devPath       = static_cast<std::string const&>(devBehavior);
-    std::string  plainPath     = static_cast<std::string const&>(behaviorPacks);
+    auto const& devResource   = repo->getDevelopmentResourcePacksPath();
+    auto const& resourcePacks = repo->getResourcePacksPath();
+    auto const& devBehavior   = repo->getDevelopmentBehaviorPacksPath();
+    auto const& behaviorPacks = repo->getBehaviorPacksPath();
 
-    auto const users = usersRootOf(devPath.empty() ? plainPath : devPath);
+    std::string const devResourcePath   = static_cast<std::string const&>(devResource);
+    std::string const plainResourcePath = static_cast<std::string const&>(resourcePacks);
+    std::string const devBehaviorPath   = static_cast<std::string const&>(devBehavior);
+    std::string const plainBehaviorPath = static_cast<std::string const&>(behaviorPacks);
+
+    auto const users = usersRootOf(devResourcePath.empty() ? plainResourcePath : devResourcePath);
     if (users.empty()) {
-        copyPackFolder(behavior, devPath);
-        copyPackFolder(behavior, plainPath);
+        if (hasResource) {
+            copyPackFolder(resource, devResourcePath);
+            copyPackFolder(resource, plainResourcePath);
+        }
+        if (hasBehavior) {
+            copyPackFolder(behavior, devBehaviorPath);
+            copyPackFolder(behavior, plainBehaviorPath);
+        }
     } else {
-        copyIntoProfiles(behavior, users, "development_behavior_packs");
-        copyIntoProfiles(behavior, users, "behavior_packs");
+        if (hasResource) {
+            copyIntoProfiles(resource, users, "development_resource_packs");
+            copyIntoProfiles(resource, users, "resource_packs");
+        }
+        if (hasBehavior) {
+            copyIntoProfiles(behavior, users, "development_behavior_packs");
+            copyIntoProfiles(behavior, users, "behavior_packs");
+        }
     }
 
     repo->refreshPacks();

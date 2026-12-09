@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.8
+
+- 资源包真正落地：除了留在 mod 目录，现在还会复制到每个存档 profile 的
+  `development_resource_packs` 与 `resource_packs`（行为包一直是这样做的）。之前只复制了行为包，
+  所以服务端的 Pack Stack 里只有 Behaviour、没有 Resources，物品贴图自然不出现。
+- 取消 Tab 切换乐器：一个物品只对应一种琴，开什么完全由右键的那个物品决定；页脚与标题里的
+  Tab 提示一并删掉。
+
 ## 0.2.7
 
 - 音效不再依赖资源包：`playFromMemory` 把 ogg 字节直接交给 `SoundEngine`（TACZ-Bedrock 的做法），
