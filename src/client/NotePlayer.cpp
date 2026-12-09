@@ -13,6 +13,8 @@
 #include "mc/client/sound/SoundEngine.h"
 #include "mc/deps/audio/SoundEvent.h"
 #include "mc/deps/audio/SoundSystemBase.h"
+#include "mc/deps/audio/ServerSoundHandle.h"
+#include "mc/deps/core/sound/SoundItem.h"
 #include "mc/deps/core/file/Path.h"
 #include "mc/deps/core/string/HashedString.h"
 
