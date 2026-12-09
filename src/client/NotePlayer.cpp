@@ -266,12 +266,13 @@ void pressNote(InstrumentDef const& def, int cell, int transposeOctaves, float v
         return;
     }
 
-    releaseNote(cell);
-
     float const volume = noteVolume(volumeScale);
     auto const  name   = gi::soundNameFor(def, cell, config.useStereo);
     auto const  pitch  = gi::pitchFor(def, cell, transposeOctaves);
 
+    // Exactly what the Java mod does: one plain sample per press, played from memory, with no
+    // looping and no cut on release - the recording itself carries the tail, so a tap rings out
+    // like a plucked string instead of being chopped off the moment the key comes up.
     uint64 const handle = playMemory(name, volume, pitch, 0);
     if (handle == 0) {
         return;
@@ -284,59 +285,31 @@ void pressNote(InstrumentDef const& def, int cell, int transposeOctaves, float v
     voice.pitch   = pitch;
     voice.started = std::chrono::steady_clock::now();
 
-    std::lock_guard lock(voiceMutex);
-    voices[cell] = voice;
-}
-
-void holdNote(int cell) {
-    // A tap stays a tap: only a key still down after the threshold turns into a
-    // sustained (looping) note, which is what the Java screen sounds like.
-    constexpr auto kHoldDelay = std::chrono::milliseconds{260};
-
-    std::string name;
-    float       volume = 1.0f;
-    float       pitch  = 1.0f;
-    uint64      previous = 0;
-    {
-        std::lock_guard lock(voiceMutex);
-        auto            it = voices.find(cell);
-        if (it == voices.end() || it->second.looping || it->second.handle == 0) {
-            return;
-        }
-        if (std::chrono::steady_clock::now() - it->second.started < kHoldDelay) {
-            return;
-        }
-        it->second.looping = true;
-        previous           = it->second.handle;
-        it->second.handle  = 0;
-        name               = it->second.name;
-        volume             = it->second.volume;
-        pitch              = it->second.pitch;
-    }
-
-    stopHandle(previous);
-
-    if (uint64 const looping = playMemory(name, volume, pitch, -1); looping != 0) {
-        std::lock_guard lock(voiceMutex);
-        if (auto it = voices.find(cell); it != voices.end() && it->second.looping) {
-            it->second.handle = looping;
-        } else {
-            // The key was released while the loop was starting.
-            stopHandle(looping);
-        }
-    }
-}
-
-void releaseNote(int cell) {
-    uint64 handle = 0;
+    uint64 stale = 0;
     {
         std::lock_guard lock(voiceMutex);
         if (auto it = voices.find(cell); it != voices.end()) {
-            handle = it->second.handle;
-            voices.erase(it);
+            stale = it->second.handle;
         }
+        voices[cell] = voice;
     }
-    stopHandle(handle);
+    // Only the same key pressed again retires the previous take.
+    stopHandle(stale);
+}
+
+void holdNote(int cell) {
+    // A held key keeps its single sample; the client is not asked to loop anything, which is what
+    // made long presses sound like the note restarting over and over.
+    (void)cell;
+}
+
+void releaseNote(int cell) {
+    // Deliberately does not stop the sample: releasing the key lets the note fade out naturally,
+    // and the handle stays around so the next press can retire it.
+    std::lock_guard lock(voiceMutex);
+    if (auto it = voices.find(cell); it != voices.end()) {
+        it->second.looping = true;
+    }
 }
 
 void releaseAllNotes() {

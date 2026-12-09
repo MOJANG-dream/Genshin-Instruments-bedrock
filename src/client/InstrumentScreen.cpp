@@ -382,13 +382,6 @@ void consumeInputLocked(ScreenView& view) {
         gLastMouseCell = cell; // leaving the grid (-1) re-arms the same cell
     }
 
-    // A key that is still held turns its one-shot sample into a sustained note.
-    for (int cell = 0; cell < gi::kCells; ++cell) {
-        if (gPressed.test(static_cast<size_t>(cell))) {
-            holdNote(cell);
-        }
-    }
-
     gHover = gCursorValid ? cellAtPoint(view, gCursorX, gCursorY) : -1;
 }
 
