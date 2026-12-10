@@ -150,21 +150,25 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
             ::Core::Path const logical{"genshin/" + soundName};
             std::string const  pathStr = static_cast<std::string const&>(logical);
 
-            // The samples live in the sound system, and that system is rebuilt on
-            // every level load: remembering "already loaded" across a world reload
-            // makes the second visit silent. The cache is therefore tied to the
-            // current system instance, and a failed play drops it and retries once.
-            static std::mutex                 loadedMutex;
+            // The samples live in the sound system, and that state is torn down
+            // between levels: remembering "already loaded" across a world reload is
+            // what made the second visit silent. The cache therefore follows both
+            // the client instance and the sound system, and a play that returns no
+            // handle drops the entry and retries once.
+            static std::mutex                  loadedMutex;
             static std::map<std::string, bool> loaded;
             static SoundSystemBase*            loadedOwner = nullptr;
+            static void const*                 loadedClient = nullptr;
 
             for (int attempt = 0; attempt < 2; ++attempt) {
                 bool needLoad = true;
                 {
                     std::lock_guard lock(loadedMutex);
-                    if (loadedOwner != sys) {
+                    void const* const clientPtr = std::addressof(*client);
+                    if (loadedOwner != sys || loadedClient != clientPtr) {
                         loaded.clear();
-                        loadedOwner = sys;
+                        loadedOwner  = sys;
+                        loadedClient = clientPtr;
                     }
                     needLoad = loaded.find(pathStr) == loaded.end();
                 }

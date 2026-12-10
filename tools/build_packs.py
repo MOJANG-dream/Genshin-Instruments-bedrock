@@ -291,13 +291,19 @@ def write_recipes() -> None:
         write_json(
             BP / "recipes" / f"{item_id}.json",
             {
-                "format_version": "1.21.80",
+                # 1.20.50 is the oldest format the client accepts for shaped
+                # recipes and is read by every newer engine too.
+                "format_version": "1.20.50",
                 "minecraft:recipe_shaped": {
-                    "description": {"identifier": f"genshin:{item_id}"},
+                    # The recipe id must not collide with the item id it makes.
+                    "description": {"identifier": f"genshin:{item_id}_recipe"},
                     "tags": ["crafting_table"],
                     "key": {k: {"item": v} for k, v in keys.items()},
                     "pattern": pattern,
                     "result": {"item": f"genshin:{item_id}"},
+                    # Without an unlock rule the recipe never shows up in the
+                    # recipe book, even though the pack is loaded.
+                    "unlock": [{"item": list(keys.values())[0]}],
                 },
             },
         )
