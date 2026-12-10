@@ -1044,7 +1044,7 @@ bool InstrumentScreen::install() {
             gLastMouseCell = -1;
             gPendingClick  = std::make_pair(gCursorX, gCursorY);
         }
-    }));
+    }, ::ll::event::EventPriority::Highest));
 
     gListeners.emplace_back(bus.emplaceListener<input::KeyInputEvent>([](input::KeyInputEvent& event) {
         std::lock_guard lock(gMutex);
@@ -1106,7 +1106,7 @@ bool InstrumentScreen::install() {
         if (key == 0x1b) { // Esc
             closeLocked();
         }
-    }));
+    }, ::ll::event::EventPriority::Highest));
 
     gListeners.emplace_back(bus.emplaceListener<ClientExitLevelEvent>([](ClientExitLevelEvent&) {
         std::lock_guard lock(gMutex);

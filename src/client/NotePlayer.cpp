@@ -136,7 +136,12 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
         return 0;
     }
     if (engine->mMuted || !engine->mSoundsReady) {
-        return 0;
+        // Not fatal: the sound system comes up a moment after the level does, so
+        // note down the state and still try instead of dropping the note.
+        diag(
+            "note: engine state muted=" + std::to_string(engine->mMuted ? 1 : 0)
+            + " ready=" + std::to_string(engine->mSoundsReady ? 1 : 0)
+        );
     }
 
     if (auto const path = packSoundPath(soundName); !path.empty()) {
