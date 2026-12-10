@@ -142,47 +142,61 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
     if (auto const path = packSoundPath(soundName); !path.empty()) {
         auto const data = oggBytes(path);
         if (data) {
-            static std::mutex          loadedMutex;
-            static std::map<std::string, bool> loaded;
-
             ::Core::Path const logical{"genshin/" + soundName};
             std::string const  pathStr = static_cast<std::string const&>(logical);
 
-            bool needLoad = true;
-            {
-                std::lock_guard lock(loadedMutex);
-                if (auto it = loaded.find(pathStr); it != loaded.end()) {
-                    needLoad = false;
-                }
-            }
-            if (needLoad) {
-                if (!sys->loadFromMemory(logical, data->data(), static_cast<uint64>(data->size()))) {
-                    diag("note: loadFromMemory failed for " + pathStr);
-                    return 0;
-                }
-                std::lock_guard lock(loadedMutex);
-                loaded.emplace(pathStr, true);
-            }
+            // The samples live in the sound system, and that system is rebuilt on
+            // every level load: remembering "already loaded" across a world reload
+            // makes the second visit silent. The cache is therefore tied to the
+            // current system instance, and a failed play drops it and retries once.
+            static std::mutex                 loadedMutex;
+            static std::map<std::string, bool> loaded;
+            static SoundSystemBase*            loadedOwner = nullptr;
 
-            return sys->playAt(
-                logical,
-                &playerSoundEvent(),
-                pathStr,
-                sys->getNewSoundHandle(),
-                0.0f,
-                0.0f,
-                0.0f,
-                volume,
-                pitch,
-                /*is3D=*/false,
-                0.0f,
-                0.0f,
-                /*useLegacyMaxDistance=*/false,
-                /*isTTS=*/false,
-                std::nullopt,
-                loopCount,
-                /*volumeBase=*/1.0f
-            );
+            for (int attempt = 0; attempt < 2; ++attempt) {
+                bool needLoad = true;
+                {
+                    std::lock_guard lock(loadedMutex);
+                    if (loadedOwner != sys) {
+                        loaded.clear();
+                        loadedOwner = sys;
+                    }
+                    needLoad = loaded.find(pathStr) == loaded.end();
+                }
+                if (needLoad) {
+                    if (!sys->loadFromMemory(logical, data->data(), static_cast<uint64>(data->size()))) {
+                        diag("note: loadFromMemory failed for " + pathStr);
+                    }
+                    std::lock_guard lock(loadedMutex);
+                    loaded[pathStr] = true;
+                }
+
+                uint64 const handle = sys->playAt(
+                    logical,
+                    &playerSoundEvent(),
+                    pathStr,
+                    sys->getNewSoundHandle(),
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    volume,
+                    pitch,
+                    /*is3D=*/false,
+                    0.0f,
+                    0.0f,
+                    /*useLegacyMaxDistance=*/false,
+                    /*isTTS=*/false,
+                    std::nullopt,
+                    loopCount,
+                    /*volumeBase=*/1.0f
+                );
+                if (handle != 0) {
+                    return handle;
+                }
+                // The engine kept no such sample: forget it so the next attempt reloads it.
+                std::lock_guard lock(loadedMutex);
+                loaded.erase(pathStr);
+            }
         }
     }
     return 0;

@@ -41,7 +41,7 @@ RP_UUID = "7d3f1a2b-9c4e-4b7a-8f1d-2e6c5a9b0d41"
 RP_MODULE_UUID = "b6c1d2e3-4f5a-4b7c-8d9e-0f1a2b3c4d5e"
 BP_UUID = "2b6c8e4f-1a3d-4f5b-9c7e-6d2a0b8f4c53"
 BP_MODULE_UUID = "c7d2e3f4-5a6b-4c8d-9e0f-1a2b3c4d5e6f"
-PACK_VERSION = [0, 2, 0]
+PACK_VERSION = [0, 3, 0]
 
 # Java sound directory -> (sound group used in definition keys, sample count)
 SOUND_GROUPS = {
