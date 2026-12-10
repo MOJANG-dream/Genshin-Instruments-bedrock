@@ -50,6 +50,18 @@ inline int rowForCell(InstrumentDef const& def, int cell) {
     return def.rowMajor ? cell / def.cols : def.rows - 1 - (cell % def.rows);
 }
 
+// The Java screen paints octaves as rows and note names as columns (three rows of
+// seven keys, one clef on the left of each row).  The cells keep the original
+// numbering, so the page and the notes are mapped through these helpers.
+inline int visualRowsOf(InstrumentDef const& def) { return def.rowMajor ? def.rows : def.cols; }
+inline int visualColsOf(InstrumentDef const& def) { return def.rowMajor ? def.cols : def.rows; }
+inline int cellAtVisual(InstrumentDef const& def, int visualRow, int visualCol) {
+    if (def.rowMajor) {
+        return visualRow * def.cols + visualCol;
+    }
+    return (visualRowsOf(def) - 1 - visualRow) * def.rows + visualCol;
+}
+
 // Sound definition key for a grid cell, e.g. "genshin.windsong_lyre.14".
 // Percussion instruments with named samples use "genshin.glorious_drum.don".
 std::string soundNameFor(InstrumentDef const& def, int cell, bool stereo = false);

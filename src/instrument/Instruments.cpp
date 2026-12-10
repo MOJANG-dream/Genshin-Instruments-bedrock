@@ -167,10 +167,10 @@ int cellForPoint(InstrumentDef const& def, float x, float y, float gridX, float 
     }
     int const col = static_cast<int>(lx / cellW);
     int const row = static_cast<int>(ly / cellH);
-    if (col < 0 || col >= def.cols || row < 0 || row >= def.rows) {
+    if (col < 0 || col >= visualColsOf(def) || row < 0 || row >= visualRowsOf(def)) {
         return -1;
     }
-    return cellAt(def, col, row);
+    return cellAtVisual(def, row, col);
 }
 
 } // namespace gi

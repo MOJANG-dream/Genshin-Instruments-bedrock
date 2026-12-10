@@ -106,9 +106,9 @@ constexpr Rgb kNote{0.80f, 0.82f, 0.86f};
 
 mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
-constexpr float kCellW = 27.f, kCellH = 27.f, kGap = 6.f;
+constexpr float kCellW = 30.f, kCellH = 30.f, kGap = 6.f;
 constexpr float kStrideX = kCellW + kGap, kStrideY = kCellH + kGap;
-constexpr float kPad = 14.f, kHeaderH = 40.f, kClefH = 34.f, kFooterH = 26.f;
+constexpr float kPad = 12.f, kHeaderH = 34.f, kClefW = 30.f, kFooterH = 22.f;
 
 // The mod speaks the language the game runs in: Chinese when the game locale is
 // Chinese, English for every other language (Bedrock falls back to en_US for the
@@ -133,26 +133,26 @@ void resolveLanguage() {
 // The grid shape belongs to the instrument (three octaves of keys, or the djem
 // djem drum's two rows of four), so the panel is measured per instrument.
 float gridWidthFor(gi::InstrumentDef const& def) {
-    return static_cast<float>(gi::colsOf(def)) * kCellW + static_cast<float>(gi::colsOf(def) - 1) * kGap;
+    int const cols = gi::visualColsOf(def);
+    return static_cast<float>(cols) * kCellW + static_cast<float>(cols - 1) * kGap;
 }
 
 float gridHeightFor(gi::InstrumentDef const& def) {
-    return static_cast<float>(gi::rowsOf(def)) * kCellH + static_cast<float>(gi::rowsOf(def) - 1) * kGap;
+    int const rows = gi::visualRowsOf(def);
+    return static_cast<float>(rows) * kCellH + static_cast<float>(rows - 1) * kGap;
 }
 
-float panelWidthFor(gi::InstrumentDef const& def) { return gridWidthFor(def) + kPad * 2.f; }
+float panelWidthFor(gi::InstrumentDef const& def) { return gridWidthFor(def) + kClefW + kPad * 2.f; }
 
-float panelHeightFor(gi::InstrumentDef const& def) {
-    return kHeaderH + kClefH + gridHeightFor(def) + kFooterH;
-}
+float panelHeightFor(gi::InstrumentDef const& def) { return kHeaderH + gridHeightFor(def) + kFooterH; }
 
 struct Geometry {
     float left, top;
     float panelW, panelH, gridH;
     int   rows, cols;
-    float gridX() const { return left + kPad; }
-    float clefY() const { return top + kHeaderH; }
-    float gridY() const { return top + kHeaderH + kClefH; }
+    float clefX() const { return left + kPad; }
+    float gridX() const { return left + kPad + kClefW; }
+    float gridY() const { return top + kHeaderH; }
     float cellX(int col) const { return gridX() + static_cast<float>(col) * kStrideX; }
     float cellY(int row) const { return gridY() + static_cast<float>(row) * kStrideY; }
 };
@@ -167,8 +167,8 @@ Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
         panelW,
         panelH,
         gridHeightFor(def),
-        gi::rowsOf(def),
-        gi::colsOf(def)
+        gi::visualRowsOf(def),
+        gi::visualColsOf(def)
     };
 }
 
@@ -428,15 +428,17 @@ void drawTexture(
     ctx.flushImages(mce::Color{1.f, 1.f, 1.f, 1.f}, alpha, HashedString{"ui_textured_and_glcolor"});
 }
 
-std::string clefPathFor(gi::InstrumentDef const& def, int col) {
+// Treble on the top row, alto in the middle, bass at the bottom: the order the
+// Java screen stacks them in.
+std::string clefPathFor(gi::InstrumentDef const& def, int row) {
     if (def.percussion) {
-        return "textures/gui/genshinstrument/background/clef/bass.png";
+        return {};
     }
-    int const cols = gi::colsOf(def);
+    int const   rows = gi::visualRowsOf(def);
     char const* name = "treble";
-    if (col == 0) {
+    if (row >= rows - 1) {
         name = "bass";
-    } else if (cols > 2 && col == 1) {
+    } else if (rows > 2 && row == 1) {
         name = "alto";
     }
     return "textures/gui/genshinstrument/background/clef/" + std::string{name} + ".png";
@@ -464,40 +466,38 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     drawLabel(ctx, geo.left + kPad, geo.top + 7.f, geo.panelW - kPad * 2.f, title, kText, ::ui::TextAlignment::Left, nameSize);
     drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 24.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
-    // Grid: col 0 is the left (lowest) octave; row 0 is the top row, so pitch
-    // ascends upward inside a column and the bottom row is C. The djem djem
-    // drum is laid out as its two recorded rows instead.
-    // Each column is one octave: the clef on top, the staff behind the keys.
-    // Treble sits highest, bass lowest, exactly like the Java screen orders them.
+    // Rows are octaves and columns are note names, which is the shape of the Java
+    // screen: three rows of seven keys with a clef on the left of every row.
     if (cfg.showBackground) {
-        for (int col = 0; col < geo.cols; ++col) {
-            if (auto clef = uiTexture(ctx, clefPathFor(def, col))) {
-                float const clefSize = kCellW * 1.15f;
-                drawTexture(
-                    ctx,
-                    *clef,
-                    geo.cellX(col) + (kCellW - clefSize) / 2.f,
-                    geo.clefY() + (kClefH - clefSize) / 2.f,
-                    clefSize,
-                    clefSize,
-                    0.95f
-                );
-            }
-        }
-    }
-
-    // One staff strip per column, the way the Java screen backs each octave.
-    if (cfg.showBackground && !def.percussion) {
-        if (auto staff = uiTexture(ctx, "textures/gui/genshinstrument/background/staff.png")) {
-            for (int col = 0; col < geo.cols; ++col) {
-                drawTexture(ctx, *staff, geo.cellX(col), geo.gridY(), kCellW, geo.gridH, 0.9f);
-            }
-        }
-    }
-
-    for (int col = 0; col < geo.cols; ++col) {
         for (int row = 0; row < geo.rows; ++row) {
-            int const  cell    = gi::cellAt(def, col, row);
+            auto const path = clefPathFor(def, row);
+            if (path.empty()) {
+                continue;
+            }
+            if (auto clef = uiTexture(ctx, path)) {
+                drawTexture(ctx, *clef, geo.clefX() + 4.f, geo.cellY(row), kClefW - 8.f, kCellH, 0.95f);
+            }
+        }
+        if (!def.percussion) {
+            if (auto staff = uiTexture(ctx, "textures/gui/genshinstrument/background/staff.png")) {
+                for (int row = 0; row < geo.rows; ++row) {
+                    drawTexture(
+                        ctx,
+                        *staff,
+                        geo.gridX(),
+                        geo.cellY(row),
+                        gridWidthFor(def),
+                        kCellH,
+                        0.9f
+                    );
+                }
+            }
+        }
+    }
+
+    for (int row = 0; row < geo.rows; ++row) {
+        for (int col = 0; col < geo.cols; ++col) {
+            int const  cell    = gi::cellAtVisual(def, row, col);
             bool const active  = gPressed.test(static_cast<size_t>(cell));
             bool const hovered = (cell == gHover);
 
@@ -515,27 +515,24 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
         }
     }
 
-    // The staff lines come from staff.png now; the flat version stays behind
-    // it for the case where the resource pack is missing.
-
-    // Note name centred in the key and the key letter in its corner, which is
-    // what makes the grid readable the way the Java screen is.
-    for (int col = 0; col < geo.cols; ++col) {
-        for (int row = 0; row < geo.rows; ++row) {
-            int const  cell   = gi::cellAt(def, col, row);
+    // The note name sits above the key letter, the way the Java key art stacks
+    // them inside the white disc.
+    for (int row = 0; row < geo.rows; ++row) {
+        for (int col = 0; col < geo.cols; ++col) {
+            int const  cell   = gi::cellAtVisual(def, row, col);
             bool const active = gPressed.test(static_cast<size_t>(cell));
 
             float const x = geo.cellX(col);
             float const y = geo.cellY(row);
+            drawLabel(ctx, x, y + 1.f, kCellW, std::string{gi::noteNameFor(def, cell)}, active ? kText : kNote, ::ui::TextAlignment::Center, 0.85f);
             if (cfg.showKeyLabels) {
-                drawLabel(ctx, x + 3.f, y + 1.f, kCellW - 6.f, std::string{gi::keyLabelFor(def, cell)}, active ? kText : kDim, ::ui::TextAlignment::Left, 0.6f);
+                drawLabel(ctx, x, y + 12.f, kCellW, std::string{gi::keyLabelFor(def, cell)}, active ? kText : kDim, ::ui::TextAlignment::Center, 0.7f);
             }
-            drawLabel(ctx, x, y + 7.f, kCellW, std::string{gi::noteNameFor(def, cell)}, active ? kText : kNote, ::ui::TextAlignment::Center, 0.9f);
         }
     }
 
     // One footer line, in the language the game runs in.
-    float const footerY = geo.top + kHeaderH + kClefH + geo.gridH;
+    float const footerY = geo.gridY() + geo.gridH;
     drawLabel(
         ctx,
         geo.left + kPad,
