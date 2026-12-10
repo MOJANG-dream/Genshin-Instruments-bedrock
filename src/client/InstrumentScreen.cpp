@@ -192,8 +192,8 @@ Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
     float const         baseW = panelWidthFor(def, base);
     float               k     = 1.f;
     if (baseW > 1.f && size->x > 1.f) {
-        k = (size->x * 0.42f) / baseW; // the Java board reads large on screen
-        k = std::clamp(k, 1.f, 3.f);
+        k = (size->x * 0.55f) / baseW; // the Java board reads large on screen
+        k = std::clamp(k, 1.f, 4.f);
     }
     Metrics const m      = metricsFor(k);
     float const   panelW = panelWidthFor(def, m);
