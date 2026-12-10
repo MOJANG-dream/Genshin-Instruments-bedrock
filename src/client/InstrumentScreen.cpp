@@ -54,6 +54,7 @@
 #include "mc/deps/input/RectangleArea.h"
 #include "mc/deps/minecraft_renderer/objects/FrameRenderObject.h"
 
+#include <algorithm>
 #include <bitset>
 #include <cctype>
 #include <chrono>
@@ -133,43 +134,79 @@ void resolveLanguage() {
 
 // The grid shape belongs to the instrument (three octaves of keys, or the djem
 // djem drum's two rows of four), so the panel is measured per instrument.
-float gridWidthFor(gi::InstrumentDef const& def) {
+// The Java screen scales with the window: the board covers roughly a third of
+// the screen width, so every length here is derived from that target instead of
+// being fixed at one resolution.
+struct Metrics {
+    float cellW, cellH, strideX, strideY, clefW, pad, headerH, footerH;
+};
+
+Metrics metricsFor(float k) {
+    Metrics m{};
+    m.cellW   = kCellW * k;
+    m.cellH   = kCellH * k;
+    m.strideX = m.cellW + kGap * k;
+    m.strideY = m.cellH + kGap * k;
+    m.clefW   = kClefW * k;
+    m.pad     = kPad * k;
+    m.headerH = kHeaderH * k;
+    m.footerH = kFooterH * k;
+    return m;
+}
+
+float gridWidthFor(gi::InstrumentDef const& def, Metrics const& m) {
     int const cols = gi::visualColsOf(def);
-    return static_cast<float>(cols) * kCellW + static_cast<float>(cols - 1) * kGap;
+    return static_cast<float>(cols) * m.cellW + static_cast<float>(cols - 1) * (m.strideX - m.cellW);
 }
 
-float gridHeightFor(gi::InstrumentDef const& def) {
+float gridHeightFor(gi::InstrumentDef const& def, Metrics const& m) {
     int const rows = gi::visualRowsOf(def);
-    return static_cast<float>(rows) * kCellH + static_cast<float>(rows - 1) * kGap;
+    return static_cast<float>(rows) * m.cellH + static_cast<float>(rows - 1) * (m.strideY - m.cellH);
 }
 
-float panelWidthFor(gi::InstrumentDef const& def) { return gridWidthFor(def) + kClefW + kPad * 2.f; }
+float panelWidthFor(gi::InstrumentDef const& def, Metrics const& m) {
+    return gridWidthFor(def, m) + m.clefW + m.pad * 2.f;
+}
 
-float panelHeightFor(gi::InstrumentDef const& def) { return kHeaderH + gridHeightFor(def) + kFooterH; }
+float panelHeightFor(gi::InstrumentDef const& def, Metrics const& m) {
+    return m.headerH + gridHeightFor(def, m) + m.footerH;
+}
+
+float gridWidthFor(gi::InstrumentDef const& def) { return gridWidthFor(def, metricsFor(1.f)); }
 
 struct Geometry {
-    float left, top;
-    float panelW, panelH, gridH;
-    int   rows, cols;
-    float clefX() const { return left + kPad; }
-    float gridX() const { return left + kPad + kClefW; }
-    float gridY() const { return top + kHeaderH; }
-    float cellX(int col) const { return gridX() + static_cast<float>(col) * kStrideX; }
-    float cellY(int row) const { return gridY() + static_cast<float>(row) * kStrideY; }
+    float   left, top;
+    float   panelW, panelH, gridH;
+    int     rows, cols;
+    Metrics m;
+    float   clefX() const { return left + m.pad; }
+    float   gridX() const { return left + m.pad + m.clefW; }
+    float   gridY() const { return top + m.headerH; }
+    float   cellX(int col) const { return gridX() + static_cast<float>(col) * m.strideX; }
+    float   cellY(int row) const { return gridY() + static_cast<float>(row) * m.strideY; }
 };
 
 Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
-    auto& size       = view.mSize;
-    float const panelW = panelWidthFor(def);
-    float const panelH = panelHeightFor(def);
+    auto&               size  = view.mSize;
+    Metrics const       base  = metricsFor(1.f);
+    float const         baseW = panelWidthFor(def, base);
+    float               k     = 1.f;
+    if (baseW > 1.f && size->x > 1.f) {
+        k = (size->x * 0.30f) / baseW; // a third of the screen, like the Java mod
+        k = std::clamp(k, 0.75f, 2.4f);
+    }
+    Metrics const m      = metricsFor(k);
+    float const   panelW = panelWidthFor(def, m);
+    float const   panelH = panelHeightFor(def, m);
     return {
         (size->x - panelW) / 2.f,
         (size->y - panelH) * 0.45f, // the Java screen sits a little above centre
         panelW,
         panelH,
-        gridHeightFor(def),
+        gridHeightFor(def, m),
         gi::visualRowsOf(def),
-        gi::visualColsOf(def)
+        gi::visualColsOf(def),
+        m
     };
 }
 
@@ -386,7 +423,7 @@ void closeLocked() {
 int cellAtPoint(ScreenView& view, float x, float y) {
     auto const& def = currentDefLocked();
     auto const  geo = computeGeometry(view, def);
-    return gi::cellForPoint(def, x, y, geo.gridX(), geo.gridY(), kStrideX, kStrideY);
+    return gi::cellForPoint(def, x, y, geo.gridX(), geo.gridY(), geo.m.strideX, geo.m.strideY);
 }
 
 std::pair<float, float> toGuiLocked(float x, float y) {
@@ -512,6 +549,12 @@ std::string keyArtPath(gi::InstrumentDef const& def, bool active, bool hovered) 
 // painted with the pack's 1x1 white texture tinted to the panel colour: a
 // textured quad keeps the alpha and lets the world show through.
 bool panelFill(MinecraftUIRenderContext& ctx, float x, float y, float w, float h, Rgb rgb, float alpha) {
+    // Neither fillRectangle nor a tinted quad keeps its alpha on this client, so
+    // the pack ships the panel colour and its transparency baked into a png.
+    if (auto panel = uiTexture(ctx, "textures/ui/gi_panel.png")) {
+        drawTexture(ctx, *panel, x, y, w, h, 1.f);
+        return true;
+    }
     auto white = uiTexture(ctx, "textures/ui/gi_white.png");
     if (!white) {
         return false;
@@ -535,7 +578,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     std::string const title = zh ? std::string{def.nameZh} : std::string{def.displayName};
     float const       nameSize = title.size() > 18 ? 0.95f : 1.3f;
     drawLabel(ctx, geo.left, geo.top + 6.f, geo.panelW, title, kText, ::ui::TextAlignment::Center, nameSize);
-    drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 24.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
+    drawLabel(ctx, geo.left + geo.panelW - geo.m.pad - 54.f, geo.top + 24.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
     // Rows are octaves and columns are note names, which is the shape of the Java
     // screen: three rows of seven keys with a clef on the left of every row.
@@ -546,7 +589,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                 continue;
             }
             if (auto clef = uiTexture(ctx, path)) {
-                drawTexture(ctx, *clef, geo.clefX() + 4.f, geo.cellY(row), kClefW - 8.f, kCellH, 0.95f);
+                drawTexture(ctx, *clef, geo.clefX() + 4.f, geo.cellY(row), geo.m.clefW - 8.f, geo.m.cellH, 0.95f);
             }
         }
         if (!def.percussion) {
@@ -558,7 +601,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                         geo.gridX(),
                         geo.cellY(row),
                         gridWidthFor(def),
-                        kCellH,
+                        geo.m.cellH,
                         0.9f
                     );
                 }
@@ -575,13 +618,13 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
             float const x = geo.cellX(col);
             float const y = geo.cellY(row);
             if (auto art = uiTexture(ctx, keyArtPath(def, active, hovered))) {
-                drawTexture(ctx, *art, x, y, kCellW, kCellH, 1.f);
+                drawTexture(ctx, *art, x, y, geo.m.cellW, geo.m.cellH, 1.f);
                 if (hovered && !active) {
-                    frameRect(ctx, x, y, kCellW, kCellH, kAccent, 0.75f);
+                    frameRect(ctx, x, y, geo.m.cellW, geo.m.cellH, kAccent, 0.75f);
                 }
             } else {
-                fillRect(ctx, x, y, kCellW, kCellH, active ? kCellActive : (hovered ? kCellHover : kCellIdle), 0.92f);
-                frameRect(ctx, x, y, kCellW, kCellH, active ? kAccent : kFrame, active ? 1.f : 0.65f);
+                fillRect(ctx, x, y, geo.m.cellW, geo.m.cellH, active ? kCellActive : (hovered ? geo.m.cellHover : kCellIdle), 0.92f);
+                frameRect(ctx, x, y, geo.m.cellW, geo.m.cellH, active ? kAccent : kFrame, active ? 1.f : 0.65f);
             }
         }
     }
@@ -607,11 +650,11 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                 path.push_back(lower);
                 path += ".png";
                 if (auto glyph = uiTexture(ctx, path)) {
-                    float const size = kCellW * 0.62f;
+                    float const size = geo.m.cellW * 0.62f;
                     drawTintedTexture(
                         ctx,
                         *glyph,
-                        x + (kCellW - size) / 2.f,
+                        x + (geo.m.cellW - size) / 2.f,
                         y + 3.f,
                         size,
                         size,
@@ -622,10 +665,10 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                 }
             }
             if (!drewGlyph) {
-                drawLabel(ctx, x, y + 2.f, kCellW, std::string{note}, active ? kText : kNote, ::ui::TextAlignment::Center, 0.85f);
+                drawLabel(ctx, x, y + 2.f, geo.m.cellW, std::string{note}, active ? kText : kNote, ::ui::TextAlignment::Center, 0.85f);
             }
             if (cfg.showKeyLabels) {
-                drawLabel(ctx, x, y + 15.f, kCellW, std::string{gi::keyLabelFor(def, cell)}, active ? kText : kDim, ::ui::TextAlignment::Center, 0.7f);
+                drawLabel(ctx, x, y + 15.f, geo.m.cellW, std::string{gi::keyLabelFor(def, cell)}, active ? kText : kDim, ::ui::TextAlignment::Center, 0.7f);
             }
         }
     }
@@ -634,9 +677,9 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     float const footerY = geo.gridY() + geo.gridH;
     drawLabel(
         ctx,
-        geo.left + kPad,
+        geo.left + geo.m.pad,
         footerY + 4.f,
-        geo.panelW - kPad * 2.f,
+        geo.panelW - geo.m.pad * 2.f,
         zh ? std::string{"Esc 关闭    Shift/Alt 移调"}
            : std::string{"Esc close   Shift/Alt transpose"},
         kDim,
@@ -987,12 +1030,15 @@ bool InstrumentScreen::install() {
         }
         event.cancel();
         if (button == MouseAction::ActionLeft) {
-            gCursorX       = x;
-            gCursorY       = y;
+            if (!gOverlayActive) {
+                // On the scene path the absolute position is the real cursor.
+                gCursorX = x;
+                gCursorY = y;
+            }
             gCursorValid   = true;
             gLeftDown      = true;
             gLastMouseCell = -1;
-            gPendingClick  = std::make_pair(x, y);
+            gPendingClick  = std::make_pair(gCursorX, gCursorY);
         }
     }));
 

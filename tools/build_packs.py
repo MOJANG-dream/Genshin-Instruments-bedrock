@@ -135,27 +135,32 @@ def copy_item_icons() -> dict:
     return textures
 
 
-def write_white_pixel() -> None:
-    """A 1x1 white png the screen tints to paint translucent panels.
+def write_textures() -> None:
+    """The two textures the screen paints itself with.
 
-    ``fillRectangle`` drops its alpha argument in the 26.60 client, but a
-    textured quad with a tint colour keeps it, so the panel background is drawn
-    through this texture instead of a solid fill.
+    ``fillRectangle`` drops its alpha argument on the 26.60 client and a tinted
+    quad loses it too, so the panel colour and its transparency travel inside a
+    png instead. ``gi_white.png`` stays for tinted glyph work.
     """
-    target = RP / "textures" / "ui" / "gi_white.png"
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target = RP / "textures" / "ui"
+    target.mkdir(parents=True, exist_ok=True)
 
     def chunk(tag: bytes, payload: bytes) -> bytes:
         body = tag + payload
         return struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
 
-    header = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)  # 1x1, RGBA
-    raw = b"\x00\xff\xff\xff\xff"  # filter 0, white, opaque
-    png = b"\x89PNG\r\n\x1a\n"
-    png += chunk(b"IHDR", header)
-    png += chunk(b"IDAT", zlib.compress(raw, 9))
-    png += chunk(b"IEND", b"")
-    target.write_bytes(png)
+    def png(path: pathlib.Path, rgba: tuple[int, int, int, int]) -> None:
+        header = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)  # 1x1, RGBA
+        raw = bytes((0, *rgba))  # filter 0, then the pixel
+        data = b"\x89PNG\r\n\x1a\n"
+        data += chunk(b"IHDR", header)
+        data += chunk(b"IDAT", zlib.compress(raw, 9))
+        data += chunk(b"IEND", b"")
+        path.write_bytes(data)
+        print("texture", path.name, rgba)
+
+    png(target / "gi_white.png", (255, 255, 255, 255))
+    png(target / "gi_panel.png", (26, 28, 33, 158))  # dark panel, ~62% opaque
 
 
 def write_manifests() -> None:
@@ -273,7 +278,7 @@ def main() -> None:
     write_sound_definitions(definitions)
     copy_item_icons()
     write_manifests()
-    write_white_pixel()
+    write_textures()
     write_items()
     write_lang()
     copy_gui_textures()
