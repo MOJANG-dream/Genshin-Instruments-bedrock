@@ -195,6 +195,16 @@ int                     gOctave{0}; // session transpose given to open()
 std::bitset<64> gPressed{}; // notes held down
 int                     gHover{-1}; // cell under the cursor, -1 outside
 
+// Overlay mode (the Java edition look): instead of pushing a scene of our own we
+// draw on top of the HUD, so the hotbar, the health bar and the crosshair stay
+// visible. The game keeps its own cursor while the HUD screen is up, so the
+// pointer position is still read from the absolute mouse events and the camera
+// never moves because every event is cancelled while the panel is open.
+bool     gOverlay{true};
+bool     gOverlayActive{false};
+Geometry gOverlayGeo{};           // last drawn geometry, -1 cells mean "outside"
+bool     gOverlayGeoValid{false};
+
 // Every press swallowed while open is remembered so its release is swallowed
 // too; a key already held when the screen opened still gets its release through
 // and cannot stay stuck after the screen closes.
@@ -272,6 +282,14 @@ bool ownsTopLocked() {
     return gClient && gScene && gClient->getCurrentSceneStack()->getTopScene() == gScene.get();
 }
 
+bool isHudScreenLocked() {
+    return gClient && gClient->getScreenName().rfind("hud_screen", 0) == 0;
+}
+
+// The panel is live either because our borrowed scene is on top, or because the
+// overlay mode is drawing straight onto the HUD.
+bool isActiveLocked() { return gScene ? ownsTopLocked() : (gOverlayActive && isHudScreenLocked()); }
+
 // Drops everything the input path owns.
 void resetInputLocked() {
     releaseAllNotes();
@@ -290,6 +308,8 @@ void resetInputLocked() {
 
 void clearLocked() {
     gRetired.reset();
+    gOverlayActive   = false;
+    gOverlayGeoValid = false;
     gScene.reset();
     gClient  = nullptr;
     gSeen    = false;
@@ -338,6 +358,14 @@ void pressCellLocked(int cell, int transpose) {
 }
 
 void closeLocked() {
+    if (gOverlayActive) {
+        gOverlayActive   = false;
+        gOverlayGeoValid = false;
+        notifyScreenClosed();
+        resetInputLocked();
+        diag("close: overlay closed");
+        return;
+    }
     if (!gScene || gClosing) {
         return; // idempotent, or a pop is already in flight
     }
@@ -713,6 +741,31 @@ void openSceneOnClientThread(std::string instrumentId, int transposeOctaves) {
         if (!gi::findInstrument(instrumentId)) {
             instrumentId = std::string{gi::instrumentAt(0).id};
         }
+        if (gOverlay) {
+            std::string screenName = clientInstance->getScreenName();
+            if (screenName.rfind("hud_screen", 0) != 0) {
+                diag("open: overlay refused, current screen is '" + screenName + "'");
+                return;
+            }
+            if (gOverlayActive) {
+                gInstrumentId = std::move(instrumentId);
+                gOctave       = transposeOctaves;
+                gPressed.reset();
+                gNotes.clear();
+                diag("open: switched instrument on the overlay panel");
+                return;
+            }
+            resolveLanguage();
+            gClient          = &*clientInstance;
+            gInstrumentId    = std::move(instrumentId);
+            gOctave          = transposeOctaves;
+            gOverlayActive   = true;
+            gOverlayGeoValid = false;
+            resetInputLocked();
+            diag("open: overlay panel on the HUD");
+            return;
+        }
+
         if (gScene) {
             if (gClosing) {
                 diag("open: a pop is already in flight");
@@ -846,6 +899,20 @@ bool InstrumentScreen::install() {
             }
             renderPanel(event.uiRenderContext(), event.screenView());
         }
+        // Overlay mode: draw on top of the finished HUD pass, which keeps the
+        // vanilla HUD visible around the panel.
+        if (gOverlayActive && isHudScreenLocked()) {
+            static bool loggedOverlay = false;
+            diagOnce(loggedOverlay, "render: overlay panel on the HUD");
+            if (gClient) {
+                gInvScale = gClient->getGuiData()->mInvGuiScale;
+            }
+            gOverlayGeo      = computeGeometry(event.screenView(), currentDefLocked());
+            gOverlayGeoValid = true;
+            gSeen            = true;
+            consumeInputLocked(event.screenView());
+            renderPanel(event.uiRenderContext(), event.screenView());
+        }
         // Alive but no longer on top: it can never become usable again.
         if (gScene && &event.uiRenderContext().mClient == gClient && !ownsTopLocked()) {
             if (gSeen || std::chrono::steady_clock::now() - gOpenedAt > std::chrono::seconds(3)) {
@@ -856,7 +923,7 @@ bool InstrumentScreen::install() {
 
     gListeners.emplace_back(bus.emplaceListener<input::MouseInputEvent>([](input::MouseInputEvent& event) {
         std::lock_guard lock(gMutex);
-        if (!ownsTopLocked()) {
+        if (!isActiveLocked()) {
             return;
         }
         int const button   = event.actionButtonId();
@@ -895,7 +962,7 @@ bool InstrumentScreen::install() {
 
     gListeners.emplace_back(bus.emplaceListener<input::KeyInputEvent>([](input::KeyInputEvent& event) {
         std::lock_guard lock(gMutex);
-        if (!ownsTopLocked()) {
+        if (!isActiveLocked()) {
             return;
         }
         int const  key     = event.keyCode();
@@ -1005,7 +1072,7 @@ void InstrumentScreen::close() {
 
 bool InstrumentScreen::isOpen() const {
     std::lock_guard lock(gMutex);
-    return static_cast<bool>(gScene);
+    return gOverlayActive || static_cast<bool>(gScene);
 }
 
 std::string InstrumentScreen::instrumentId() const {
