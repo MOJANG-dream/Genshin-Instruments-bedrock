@@ -429,6 +429,34 @@ void drawTexture(
     ctx.flushImages(mce::Color{1.f, 1.f, 1.f, 1.f}, alpha, HashedString{"ui_textured_and_glcolor"});
 }
 
+// The note glyphs are painted white in the pack (the Java screen tints them), so
+// fade them into the dark note colour here or they vanish on the white key.
+void drawTintedTexture(
+    MinecraftUIRenderContext& ctx,
+    mce::TexturePtr const&    texture,
+    float                     x,
+    float                     y,
+    float                     w,
+    float                     h,
+    float                     alpha,
+    mce::Color const&         tint
+) {
+    auto const& data = texture.mClientTexture;
+    if (!data || w <= 0.f || h <= 0.f) {
+        return;
+    }
+    auto const& clientTexture = data->mClientTexture.get();
+    ctx.drawImage(
+        clientTexture,
+        glm::vec2{x, y},
+        glm::vec2{w, h},
+        glm::vec2{0.f, 0.f},
+        glm::vec2{1.f, 1.f},
+        false
+    );
+    ctx.flushImages(tint, alpha, HashedString{"ui_textured_and_glcolor"});
+}
+
 // Treble on the top row, alto in the middle, bass at the bottom: the order the
 // Java screen stacks them in.
 std::string clefPathFor(gi::InstrumentDef const& def, int row) {
@@ -464,7 +492,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     bool const        zh    = preferChinese();
     std::string const title = zh ? std::string{def.nameZh} : std::string{def.displayName};
     float const       nameSize = title.size() > 18 ? 0.95f : 1.3f;
-    drawLabel(ctx, geo.left + kPad, geo.top + 7.f, geo.panelW - kPad * 2.f, title, kText, ::ui::TextAlignment::Left, nameSize);
+    drawLabel(ctx, geo.left, geo.top + 6.f, geo.panelW, title, kText, ::ui::TextAlignment::Center, nameSize);
     drawLabel(ctx, geo.left + geo.panelW - kPad - 54.f, geo.top + 24.f, 54.f, transposeTextLocked(), kAccent, ::ui::TextAlignment::Right, 0.9f);
 
     // Rows are octaves and columns are note names, which is the shape of the Java
@@ -537,8 +565,17 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                 path.push_back(lower);
                 path += ".png";
                 if (auto glyph = uiTexture(ctx, path)) {
-                    float const size = kCellW * 0.66f;
-                    drawTexture(ctx, *glyph, x + (kCellW - size) / 2.f, y + 3.f, size, size, 1.f);
+                    float const size = kCellW * 0.62f;
+                    drawTintedTexture(
+                        ctx,
+                        *glyph,
+                        x + (kCellW - size) / 2.f,
+                        y + 3.f,
+                        size,
+                        size,
+                        0.9f,
+                        color(kNote)
+                    );
                     drewGlyph = true;
                 }
             }
