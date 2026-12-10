@@ -236,8 +236,10 @@ void fillRect(MinecraftUIRenderContext& ctx, float x, float y, float w, float h,
     if (w <= 0 || h <= 0) {
         return;
     }
-    ctx.fillRectangle(RectangleArea{x, x + w, y, y + h}, color(rgb, 1.f), alpha);
-    ctx.flushImages(kWhite, alpha, HashedString{"ui_fillColor"});
+    // The alpha argument of fillRectangle is ignored by the 26.60 client, so the
+    // transparency has to ride on the vertex colour itself.
+    ctx.fillRectangle(RectangleArea{x, x + w, y, y + h}, color(rgb, alpha), 1.f);
+    ctx.flushImages(kWhite, 1.f, HashedString{"ui_fillColor"});
 }
 
 void frameRect(MinecraftUIRenderContext& ctx, float x, float y, float w, float h, Rgb rgb, float alpha = 1.f) {
@@ -426,7 +428,7 @@ void drawTexture(
         glm::vec2{1.f, 1.f},
         false
     );
-    ctx.flushImages(mce::Color{1.f, 1.f, 1.f, 1.f}, alpha, HashedString{"ui_textured_and_glcolor"});
+    ctx.flushImages(mce::Color{1.f, 1.f, 1.f, alpha}, 1.f, HashedString{"ui_textured_and_glcolor"});
 }
 
 // The note glyphs are painted white in the pack (the Java screen tints them), so
@@ -454,7 +456,7 @@ void drawTintedTexture(
         glm::vec2{1.f, 1.f},
         false
     );
-    ctx.flushImages(tint, alpha, HashedString{"ui_textured_and_glcolor"});
+    ctx.flushImages(tint, 1.f, HashedString{"ui_textured_and_glcolor"});
 }
 
 // Treble on the top row, alto in the middle, bass at the bottom: the order the
