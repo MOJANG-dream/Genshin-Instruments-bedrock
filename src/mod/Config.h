@@ -25,7 +25,8 @@ struct Config {
 
     // --- screen --------------------------------------------------------------
     bool showKeyLabels      = true;
-    bool showBackground     = true;
+    bool showBackground     = true; // staff lines and clefs, like the Java screen
+    bool showPanel          = false; // the solid plate behind the board
     int  transposeOctaves   = 0;    // -2..2, added on top of the 3 octave grid
 
     bool enableDebugLog     = false;

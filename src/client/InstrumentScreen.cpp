@@ -192,8 +192,8 @@ Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
     float const         baseW = panelWidthFor(def, base);
     float               k     = 1.f;
     if (baseW > 1.f && size->x > 1.f) {
-        k = (size->x * 0.30f) / baseW; // a third of the screen, like the Java mod
-        k = std::clamp(k, 0.75f, 2.4f);
+        k = (size->x * 0.42f) / baseW; // the Java board reads large on screen
+        k = std::clamp(k, 1.f, 3.f);
     }
     Metrics const m      = metricsFor(k);
     float const   panelW = panelWidthFor(def, m);
@@ -568,10 +568,14 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     auto const& def  = currentDefLocked();
     auto const  geo  = computeGeometry(view, def);
 
-    if (cfg.showBackground && !panelFill(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f)) {
-        fillRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f);
+    // The plate is optional: this client's UI pipeline paints every quad opaque,
+    // so a translucent plate is impossible and a solid one hides the world.
+    if (cfg.showPanel) {
+        if (!panelFill(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f)) {
+            fillRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f);
+        }
+        frameRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kFrame);
     }
-    frameRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kFrame);
 
     // Header: localised instrument name and live transpose on the right.
     bool const        zh    = preferChinese();
@@ -600,7 +604,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                         *staff,
                         geo.gridX(),
                         geo.cellY(row),
-                        gridWidthFor(def),
+                        gridWidthFor(def, geo.m),
                         geo.m.cellH,
                         0.9f
                     );
