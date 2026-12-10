@@ -623,7 +623,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
                     frameRect(ctx, x, y, geo.m.cellW, geo.m.cellH, kAccent, 0.75f);
                 }
             } else {
-                fillRect(ctx, x, y, geo.m.cellW, geo.m.cellH, active ? kCellActive : (hovered ? geo.m.cellHover : kCellIdle), 0.92f);
+                fillRect(ctx, x, y, geo.m.cellW, geo.m.cellH, active ? kCellActive : (hovered ? kCellHover : kCellIdle), 0.92f);
                 frameRect(ctx, x, y, geo.m.cellW, geo.m.cellH, active ? kAccent : kFrame, active ? 1.f : 0.65f);
             }
         }
