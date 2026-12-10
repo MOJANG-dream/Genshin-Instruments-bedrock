@@ -5,8 +5,9 @@
 [原神乐器](https://github.com/StavWasPlayZ/Genshin-Instruments) 的基岩版移植，以原生模组形式运行在
 [LeviLamina](https://levimc.org/LeviLamina/) 上。
 
-支持 7 种乐器、三列 21 键网格、按半音移调、鼠标滑奏，以及多人共享演奏。声音走原版
-`PlaySoundPacket` 与原版 `sound_definitions.json`，客户端不需要额外的自定义包。
+支持 7 种乐器、与 Java 版一致的 3 × 7 共 21 键网格、按半音移调、鼠标滑奏，以及多人共享演奏。声音走原版
+`PlaySoundPacket` 与原版 `sound_definitions.json`；随模组附带的行为包与资源包由 LeviLamina 从模组目录
+自动加载，游戏里不需要手动勾选。
 
 ## 乐器
 

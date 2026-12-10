@@ -5,9 +5,10 @@
 A Bedrock Edition port of [Genshin Instruments](https://github.com/StavWasPlayZ/Genshin-Instruments),
 running as a native mod on [LeviLamina](https://levimc.org/LeviLamina/).
 
-Seven instruments, a three-column 21-key grid, semitone transposition, mouse glissando and shared
-multiplayer play. Sound goes through the vanilla `PlaySoundPacket` and `sound_definitions.json`, so
-no third-party client is needed.
+Seven instruments, a 3 × 7 grid of 21 keys laid out like the Java edition, semitone transposition,
+mouse glissando and shared multiplayer play. Sound goes through the vanilla `PlaySoundPacket` and
+`sound_definitions.json`, so no third-party client is needed, and LeviLamina loads the bundled
+behavior and resource packs straight from the mod folder, so nothing has to be enabled in game.
 
 ## Instruments
 
