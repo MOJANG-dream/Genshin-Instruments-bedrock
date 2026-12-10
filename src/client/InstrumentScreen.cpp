@@ -55,6 +55,7 @@
 #include "mc/deps/minecraft_renderer/objects/FrameRenderObject.h"
 
 #include <bitset>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -522,11 +523,30 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
             int const  cell   = gi::cellAtVisual(def, row, col);
             bool const active = gPressed.test(static_cast<size_t>(cell));
 
-            float const x = geo.cellX(col);
-            float const y = geo.cellY(row);
-            drawLabel(ctx, x, y + 1.f, kCellW, std::string{gi::noteNameFor(def, cell)}, active ? kText : kNote, ::ui::TextAlignment::Center, 0.85f);
+            float const      x    = geo.cellX(col);
+            float const      y    = geo.cellY(row);
+            std::string_view note = gi::noteNameFor(def, cell);
+
+            // The Java mod draws the note as a staff position glyph (a..g); the
+            // resource pack ships those, so use them and fall back to the letter
+            // for the accidentals (C#, Bb) that have no glyph.
+            bool drewGlyph = false;
+            if (note.size() == 1) {
+                char const  lower = static_cast<char>(std::tolower(static_cast<unsigned char>(note[0])));
+                std::string path{"textures/gui/genshinstrument/note/label/grid/"};
+                path.push_back(lower);
+                path += ".png";
+                if (auto glyph = uiTexture(ctx, path)) {
+                    float const size = kCellW * 0.66f;
+                    drawTexture(ctx, *glyph, x + (kCellW - size) / 2.f, y + 3.f, size, size, 1.f);
+                    drewGlyph = true;
+                }
+            }
+            if (!drewGlyph) {
+                drawLabel(ctx, x, y + 2.f, kCellW, std::string{note}, active ? kText : kNote, ::ui::TextAlignment::Center, 0.85f);
+            }
             if (cfg.showKeyLabels) {
-                drawLabel(ctx, x, y + 12.f, kCellW, std::string{gi::keyLabelFor(def, cell)}, active ? kText : kDim, ::ui::TextAlignment::Center, 0.7f);
+                drawLabel(ctx, x, y + 15.f, kCellW, std::string{gi::keyLabelFor(def, cell)}, active ? kText : kDim, ::ui::TextAlignment::Center, 0.7f);
             }
         }
     }
