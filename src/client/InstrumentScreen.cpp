@@ -484,7 +484,7 @@ void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     auto const  geo  = computeGeometry(view, def);
 
     if (cfg.showBackground) {
-        fillRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.97f);
+        fillRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f);
     }
     frameRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kFrame);
 
