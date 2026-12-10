@@ -27,6 +27,10 @@ struct InstrumentDef {
     int  rows;
     int  cols;
     bool rowMajor;
+    // Which physical keyboard the Java mod binds to this instrument:
+    // 0 = the three-octave ZXCVBNM/ASDFGHJ/QWERTYU grid, 1 = the djem djem drum
+    // (ASDF over QWER), 2 = the glorious drum (S/K for don, A/L for ka).
+    int  keySet;
 };
 
 std::span<InstrumentDef const> allInstruments();

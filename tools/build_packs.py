@@ -270,6 +270,39 @@ def write_items() -> None:
         )
 
 
+# instrument id -> (key letters, shaped pattern); mirrors the Java mod's
+# data/genshinstrument/recipes so the recipes feel identical.
+RECIPES = {
+    "windsong_lyre": ({"#": "minecraft:oak_planks", "X": "minecraft:string"}, ["#X#", "X# ", "#  "]),
+    "vintage_lyre": ({"#": "minecraft:dark_oak_planks", "X": "minecraft:string"}, ["#X#", "X# ", "#  "]),
+    "floral_zither": ({"#": "minecraft:jungle_planks", "X": "minecraft:string"}, ["  #", "#X ", "## "]),
+    "ukulele": ({"#": "minecraft:birch_planks", "X": "minecraft:string"}, ["  #", "#X ", "## "]),
+    "djem_djem_drum": ({"#": "minecraft:birch_planks", "X": "minecraft:leather"}, [" #X", " ##", "#  "]),
+    "glorious_drum": ({"#": "minecraft:spruce_planks", "X": "minecraft:leather"}, [" #X", " ##", "#  "]),
+    "nightwind_horn": (
+        {"#": "minecraft:light_blue_dye", "X": "minecraft:gold_ingot"},
+        [" X ", "X#X", "XX "],
+    ),
+}
+
+
+def write_recipes() -> None:
+    for item_id, (keys, pattern) in RECIPES.items():
+        write_json(
+            BP / "recipes" / f"{item_id}.json",
+            {
+                "format_version": "1.21.80",
+                "minecraft:recipe_shaped": {
+                    "description": {"identifier": f"genshin:{item_id}"},
+                    "tags": ["crafting_table"],
+                    "key": {k: {"item": v} for k, v in keys.items()},
+                    "pattern": pattern,
+                    "result": {"item": f"genshin:{item_id}"},
+                },
+            },
+        )
+
+
 def main() -> None:
     if not SRC.is_dir():
         raise SystemExit(f"java assets not found: {SRC}")
@@ -280,6 +313,7 @@ def main() -> None:
     write_manifests()
     write_textures()
     write_items()
+    write_recipes()
     write_lang()
     copy_gui_textures()
 

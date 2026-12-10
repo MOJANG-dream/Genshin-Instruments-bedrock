@@ -7,16 +7,18 @@
 namespace gi {
 namespace {
 
-// rows / cols / rowMajor are the grid shape; see the header for the two layouts.
+// rows / cols / rowMajor are the grid shape and keySet picks the keyboard;
+// see the header for both.
 constexpr std::array<InstrumentDef, 7> kInstruments{{
-    {"windsong_lyre", "Windsong Lyre", "风物之诗琴", "windsong_lyre", 21, false, false, true, 7, 3, false},
-    {"floral_zither", "Floral Zither", "镜花之琴", "floral_zither_new", 21, false, false, false, 7, 3, false},
-    {"vintage_lyre", "Vintage Lyre", "老旧的诗琴", "vintage_lyre", 21, false, false, false, 7, 3, false},
-    {"glorious_drum", "Arataki's Great and Glorious Drum", "荒泷·盛世豪鼓", "glorious_drum", 2, true, true, true, 7, 3, false},
-    {"nightwind_horn", "Nightwind Horn", "晚风圆号", "nightwind_horn_attack", 14, false, false, true, 7, 3, false},
-    {"ukulele", "Ukulele", "悠可琴", "ukulele", 21, false, false, false, 7, 3, false},
+    {"windsong_lyre", "Windsong Lyre", "风物之诗琴", "windsong_lyre", 21, false, false, true, 7, 3, false, 0},
+    {"floral_zither", "Floral Zither", "镜花之琴", "floral_zither_new", 21, false, false, false, 7, 3, false, 0},
+    {"vintage_lyre", "Vintage Lyre", "老旧的诗琴", "vintage_lyre", 21, false, false, false, 7, 3, false, 0},
+    // Two rows of two: don on the top row (S/K), ka on the bottom one (A/L).
+    {"glorious_drum", "Arataki's Great and Glorious Drum", "荒泷·盛世豪鼓", "glorious_drum", 2, true, true, true, 2, 2, true, 2},
+    {"nightwind_horn", "Nightwind Horn", "晚风圆号", "nightwind_horn_attack", 14, false, false, true, 7, 3, false, 0},
+    {"ukulele", "Ukulele", "悠可琴", "ukulele", 21, false, false, false, 7, 3, false, 0},
     // Two rows of four: the samples run left to right, top row first.
-    {"djem_djem_drum", "Djem Djem Drum", "金贝鼓", "djem_djem_drum", 8, true, false, false, 2, 4, true},
+    {"djem_djem_drum", "Djem Djem Drum", "金贝鼓", "djem_djem_drum", 8, true, false, false, 2, 4, true, 1},
 }};
 
 // Three-octave grid: cells 0..6 are the bottom row (lowest octave), 7..13 the
@@ -39,7 +41,14 @@ constexpr std::array<int, 8> kDjemKeyCodes{{'A', 'S', 'D', 'F', 'Q', 'W', 'E', '
 
 constexpr std::array<char const*, 8> kDjemKeyLabels{{"A", "S", "D", "F", "Q", "W", "E", "R"}};
 
-bool usesDjemLayout(InstrumentDef const& def) { return def.rowMajor; }
+// Glorious drum: InstrumentKeyMappings.DON = (S, K) and KA = (A, L).
+constexpr std::array<int, 4> kGloriousKeyCodes{{'S', 'K', 'A', 'L'}};
+
+constexpr std::array<char const*, 4> kGloriousKeyLabels{{"S", "K", "A", "L"}};
+
+constexpr std::array<char const*, 4> kGloriousNoteNames{{"Don", "Don", "Ka", "Ka"}};
+
+bool usesLayout(InstrumentDef const& def, int keySet) { return def.keySet == keySet; }
 
 } // namespace
 
@@ -77,8 +86,8 @@ std::string soundNameFor(InstrumentDef const& def, int cell, bool stereo) {
 
     bool useStereo = stereo && def.hasStereo;
     if (def.named) {
-        // Only "ka" ships a stereo take; fall back to the mono sample otherwise.
-        bool const isDon = (cell % 2 == 0);
+        // Don is the first half of the cells, ka the second.
+        bool const isDon = (cell < cellsOf(def) / 2);
         name += isDon ? "don" : "ka";
         if (isDon) {
             useStereo = false;
@@ -109,9 +118,17 @@ float pitchFor(InstrumentDef const& def, int cell, int transposeOctaves) {
 
 int cellForKeyCode(InstrumentDef const& def, int vkCode) {
     int const count = cellsOf(def);
-    if (usesDjemLayout(def)) {
+    if (usesLayout(def, 1) && count == static_cast<int>(kDjemKeyCodes.size())) {
         for (int i = 0; i < count; ++i) {
             if (kDjemKeyCodes[static_cast<size_t>(i)] == vkCode) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    if (usesLayout(def, 2) && count == static_cast<int>(kGloriousKeyCodes.size())) {
+        for (int i = 0; i < count; ++i) {
+            if (kGloriousKeyCodes[static_cast<size_t>(i)] == vkCode) {
                 return i;
             }
         }
@@ -129,8 +146,11 @@ char const* keyLabelFor(InstrumentDef const& def, int cell) {
     if (cell < 0 || cell >= cellsOf(def)) {
         return "";
     }
-    if (usesDjemLayout(def)) {
+    if (usesLayout(def, 1) && cell < static_cast<int>(kDjemKeyLabels.size())) {
         return kDjemKeyLabels[static_cast<size_t>(cell)];
+    }
+    if (usesLayout(def, 2) && cell < static_cast<int>(kGloriousKeyLabels.size())) {
+        return kGloriousKeyLabels[static_cast<size_t>(cell)];
     }
     return kKeyLabels[static_cast<size_t>(cell)];
 }
@@ -146,8 +166,11 @@ char const* noteNameFor(InstrumentDef const& def, int cell) {
     if (cell < 0 || cell >= cellsOf(def)) {
         return "";
     }
-    if (usesDjemLayout(def)) {
+    if (usesLayout(def, 1) && cell < static_cast<int>(kDjemNoteNames.size())) {
         return kDjemNoteNames[static_cast<size_t>(cell)];
+    }
+    if (usesLayout(def, 2) && cell < static_cast<int>(kGloriousNoteNames.size())) {
+        return kGloriousNoteNames[static_cast<size_t>(cell)];
     }
     int const row = rowForCell(def, cell);
     if (row < 0 || row >= def.rows) {
