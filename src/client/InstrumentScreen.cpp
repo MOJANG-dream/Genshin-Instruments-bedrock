@@ -107,9 +107,9 @@ constexpr Rgb kNote{0.80f, 0.82f, 0.86f};
 
 mce::Color color(Rgb c, float a = 1.f) { return {c.r, c.g, c.b, a}; }
 
-constexpr float kCellW = 30.f, kCellH = 30.f, kGap = 6.f;
+constexpr float kCellW = 24.f, kCellH = 24.f, kGap = 4.f;
 constexpr float kStrideX = kCellW + kGap, kStrideY = kCellH + kGap;
-constexpr float kPad = 12.f, kHeaderH = 34.f, kClefW = 30.f, kFooterH = 22.f;
+constexpr float kPad = 10.f, kHeaderH = 28.f, kClefW = 24.f, kFooterH = 18.f;
 
 // The mod speaks the language the game runs in: Chinese when the game locale is
 // Chinese, English for every other language (Bedrock falls back to en_US for the
@@ -164,7 +164,7 @@ Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
     float const panelH = panelHeightFor(def);
     return {
         (size->x - panelW) / 2.f,
-        (size->y - panelH) / 2.f,
+        (size->y - panelH) * 0.45f, // the Java screen sits a little above centre
         panelW,
         panelH,
         gridHeightFor(def),
@@ -508,12 +508,24 @@ std::string keyArtPath(gi::InstrumentDef const& def, bool active, bool hovered) 
     return "textures/gui/genshinstrument/instrument/" + std::string{def.id} + "/note/note/" + state + ".png";
 }
 
+// fillRectangle drops its alpha argument on this client, so the panel body is
+// painted with the pack's 1x1 white texture tinted to the panel colour: a
+// textured quad keeps the alpha and lets the world show through.
+bool panelFill(MinecraftUIRenderContext& ctx, float x, float y, float w, float h, Rgb rgb, float alpha) {
+    auto white = uiTexture(ctx, "textures/ui/gi_white.png");
+    if (!white) {
+        return false;
+    }
+    drawTintedTexture(ctx, *white, x, y, w, h, alpha, color(rgb, alpha));
+    return true;
+}
+
 void renderPanel(MinecraftUIRenderContext& ctx, ScreenView& view) {
     auto const& cfg  = modConfig();
     auto const& def  = currentDefLocked();
     auto const  geo  = computeGeometry(view, def);
 
-    if (cfg.showBackground) {
+    if (cfg.showBackground && !panelFill(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f)) {
         fillRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kPanel, 0.62f);
     }
     frameRect(ctx, geo.left, geo.top, geo.panelW, geo.panelH, kFrame);
@@ -912,6 +924,13 @@ bool InstrumentScreen::install() {
             gSeen            = true;
             consumeInputLocked(event.screenView());
             renderPanel(event.uiRenderContext(), event.screenView());
+            if (gCursorValid) {
+                // The real cursor stays hidden while the HUD screen is up, so
+                // draw one of our own or the player cannot see where they point.
+                auto& c = event.uiRenderContext();
+                fillRect(c, gCursorX - 5.f, gCursorY - 0.5f, 10.f, 1.f, kText, 0.95f);
+                fillRect(c, gCursorX - 0.5f, gCursorY - 5.f, 1.f, 10.f, kText, 0.95f);
+            }
         }
         // Alive but no longer on top: it can never become usable again.
         if (gScene && &event.uiRenderContext().mClient == gClient && !ownsTopLocked()) {
@@ -930,6 +949,23 @@ bool InstrumentScreen::install() {
         auto const [x, y] = toGuiLocked(static_cast<float>(event.x()), static_cast<float>(event.y()));
 
         if (button == MouseAction::ActionMove || button == MouseAction::ActionMoveRelative) {
+            if (gOverlayActive) {
+                // No free cursor on the HUD screen: the absolute position never
+                // follows the mouse there, so accumulate the deltas instead.
+                float const s = (gInvScale > 0.f && std::isfinite(gInvScale)) ? gInvScale : 1.f;
+                if (!gCursorValid && gOverlayGeoValid) {
+                    gCursorX = gOverlayGeo.gridX() + gridWidthFor(currentDefLocked()) * 0.5f;
+                    gCursorY = gOverlayGeo.gridY() + 8.f;
+                }
+                gCursorX += static_cast<float>(event.dx()) * s;
+                gCursorY += static_cast<float>(event.dy()) * s;
+                gCursorValid = true;
+                if (gLeftDown) {
+                    gPendingClick = std::make_pair(gCursorX, gCursorY);
+                }
+                event.cancel();
+                return;
+            }
             gCursorX     = x;
             gCursorY     = y;
             gCursorValid = true;
