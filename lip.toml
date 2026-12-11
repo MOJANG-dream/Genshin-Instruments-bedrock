@@ -1,6 +1,6 @@
-format = 4
+﻿format = 4
 id = "github.com/MOJANG-dream/Genshin-Instruments-bedrock"
-version = "0.6.1"
+version = "0.6.2"
 
 [info]
 name = "Genshin Instruments"
@@ -17,7 +17,7 @@ side = "server"
 platform = "win-x64"
 
 [variants."".deps]
-"github.com/LiteLDev/LeviLamina" = "26.60.*"
+"github.com/LiteLDev/LeviLamina" = ">=26.60.9 <26.61.0"
 
 [[variants."".assets]]
 type = "zip"
@@ -29,7 +29,7 @@ side = "client"
 platform = "win-x64"
 
 [variants."".deps]
-"github.com/LiteLDev/LeviLamina" = ">26.60.6 <26.61.0"
+"github.com/LiteLDev/LeviLamina" = ">=26.60.9 <26.61.0"
 
 [[variants."".assets]]
 type = "zip"
