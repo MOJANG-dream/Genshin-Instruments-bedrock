@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "genshin:ukulele_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "key": {
+      "#": {
+        "item": "minecraft:birch_planks"
+      },
+      "X": {
+        "item": "minecraft:string"
+      }
+    },
+    "pattern": [
+      "  #",
+      "#X ",
+      "## "
+    ],
+    "result": {
+      "item": "genshin:ukulele"
+    },
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ]
+  }
+}

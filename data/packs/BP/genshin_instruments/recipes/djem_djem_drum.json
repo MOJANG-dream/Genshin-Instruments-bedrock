@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "genshin:djem_djem_drum_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "key": {
+      "#": {
+        "item": "minecraft:birch_planks"
+      },
+      "X": {
+        "item": "minecraft:leather"
+      }
+    },
+    "pattern": [
+      " #X",
+      " ##",
+      "#  "
+    ],
+    "result": {
+      "item": "genshin:djem_djem_drum"
+    },
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ]
+  }
+}

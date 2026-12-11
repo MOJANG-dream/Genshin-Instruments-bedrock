@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "genshin:windsong_lyre_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "key": {
+      "#": {
+        "item": "minecraft:oak_planks"
+      },
+      "X": {
+        "item": "minecraft:string"
+      }
+    },
+    "pattern": [
+      "#X#",
+      "X# ",
+      "#  "
+    ],
+    "result": {
+      "item": "genshin:windsong_lyre"
+    },
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "genshin:nightwind_horn_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "key": {
+      "#": {
+        "item": "minecraft:light_blue_dye"
+      },
+      "X": {
+        "item": "minecraft:gold_ingot"
+      }
+    },
+    "pattern": [
+      " X ",
+      "X#X",
+      "XX "
+    ],
+    "result": {
+      "item": "genshin:nightwind_horn"
+    },
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ]
+  }
+}

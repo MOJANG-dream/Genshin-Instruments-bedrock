@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "genshin:floral_zither_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "key": {
+      "#": {
+        "item": "minecraft:jungle_planks"
+      },
+      "X": {
+        "item": "minecraft:string"
+      }
+    },
+    "pattern": [
+      "  #",
+      "#X ",
+      "## "
+    ],
+    "result": {
+      "item": "genshin:floral_zither"
+    },
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Genshin Instruments Resources",
+    "description": "Instrument samples and item icons for the Genshin Instruments mod. 乐器采样与物品图标。",
+    "uuid": "7d3f1a2b-9c4e-4b7a-8f1d-2e6c5a9b0d41",
+    "version": [
+      0,
+      4,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "b6c1d2e3-4f5a-4b7c-8d9e-0f1a2b3c4d5e",
+      "version": [
+        0,
+        4,
+        0
+      ]
+    }
+  ]
+}

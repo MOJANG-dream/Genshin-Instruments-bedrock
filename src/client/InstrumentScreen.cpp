@@ -190,9 +190,12 @@ Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
     auto&               size  = view.mSize;
     Metrics const       base  = metricsFor(1.f);
     float const         baseW = panelWidthFor(def, base);
+    float const         baseH = panelHeightFor(def, base);
     float               k     = 1.f;
-    if (baseW > 1.f && size->x > 1.f) {
-        k = (size->x * 0.55f) / baseW; // the Java board reads large on screen
+    if (baseW > 1.f && baseH > 1.f && size->x > 1.f && size->y > 1.f) {
+        // Fit both ways: capping only the width let the two-row drums blow up
+        // to four times their size and hang off the screen.
+        k = std::min(size->x * 0.55f / baseW, size->y * 0.62f / baseH);
         k = std::clamp(k, 1.f, 4.f);
     }
     Metrics const m      = metricsFor(k);
@@ -200,7 +203,7 @@ Geometry computeGeometry(ScreenView& view, gi::InstrumentDef const& def) {
     float const   panelH = panelHeightFor(def, m);
     return {
         (size->x - panelW) / 2.f,
-        (size->y - panelH) * 0.45f, // the Java screen sits a little above centre
+        (size->y - panelH) * (def.percussion ? 0.62f : 0.45f), // drums sit lower, like Java
         panelW,
         panelH,
         gridHeightFor(def, m),

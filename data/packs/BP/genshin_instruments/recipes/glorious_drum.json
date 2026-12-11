@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "genshin:glorious_drum_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "key": {
+      "#": {
+        "item": "minecraft:spruce_planks"
+      },
+      "X": {
+        "item": "minecraft:leather"
+      }
+    },
+    "pattern": [
+      " #X",
+      " ##",
+      "#  "
+    ],
+    "result": {
+      "item": "genshin:glorious_drum"
+    },
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ]
+  }
+}
