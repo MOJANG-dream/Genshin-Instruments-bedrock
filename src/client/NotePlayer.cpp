@@ -124,6 +124,10 @@ std::shared_ptr<std::string const> oggBytes(std::string const& path) {
 
 // TACZ-style playback: load the ogg bytes once, then ask the sound system to
 // play them, which is the only route that supports a looping note.
+std::mutex                  gLoadedMutex;
+std::map<std::string, bool> gLoaded;
+SoundSystemBase*            gLoadedOwner = nullptr;
+
 uint64 playMemory(std::string const& soundName, float volume, float pitch, int loopCount) {
     auto client = ll::service::bedrock::getClientInstance();
     if (!client) {
@@ -226,10 +230,6 @@ void stopHandle(uint64 handle) {
 }
 
 } // namespace
-
-std::mutex                  gLoadedMutex;
-std::map<std::string, bool> gLoaded;
-SoundSystemBase*            gLoadedOwner = nullptr;
 
 void resetSamples() {
     std::lock_guard lock(gLoadedMutex);
