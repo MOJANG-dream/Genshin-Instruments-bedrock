@@ -142,6 +142,9 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
             "note: engine state muted=" + std::to_string(engine->mMuted ? 1 : 0)
             + " ready=" + std::to_string(engine->mSoundsReady ? 1 : 0)
         );
+        if (!engine->mSoundsReady) {
+            resetSamples();
+        }
     }
 
     if (auto const path = packSoundPath(soundName); !path.empty()) {
@@ -150,34 +153,22 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
             ::Core::Path const logical{"genshin/" + soundName};
             std::string const  pathStr = static_cast<std::string const&>(logical);
 
-            // The samples live in the sound system, and that state is torn down
-            // between levels: remembering "already loaded" across a world reload is
-            // what made the second visit silent. The cache therefore follows both
-            // the client instance and the sound system, and a play that returns no
-            // handle drops the entry and retries once.
-            static std::mutex                  loadedMutex;
-            static std::map<std::string, bool> loaded;
-            static SoundSystemBase*            loadedOwner = nullptr;
-            static void const*                 loadedClient = nullptr;
-
             for (int attempt = 0; attempt < 2; ++attempt) {
                 bool needLoad = true;
                 {
                     std::lock_guard lock(loadedMutex);
-                    void const* const clientPtr = std::addressof(*client);
-                    if (loadedOwner != sys || loadedClient != clientPtr) {
-                        loaded.clear();
-                        loadedOwner  = sys;
-                        loadedClient = clientPtr;
+                    if (gLoadedOwner != sys) {
+                        gLoaded.clear();
+                        gLoadedOwner = sys;
                     }
-                    needLoad = loaded.find(pathStr) == loaded.end();
+                    needLoad = gLoaded.find(pathStr) == gLoaded.end();
                 }
                 if (needLoad) {
                     if (!sys->loadFromMemory(logical, data->data(), static_cast<uint64>(data->size()))) {
                         diag("note: loadFromMemory failed for " + pathStr);
                     }
-                    std::lock_guard lock(loadedMutex);
-                    loaded[pathStr] = true;
+                    std::lock_guard lock(gLoadedMutex);
+                    gLoaded[pathStr] = true;
                 }
 
                 uint64 const handle = sys->playAt(
@@ -203,8 +194,8 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
                     return handle;
                 }
                 // The engine kept no such sample: forget it so the next attempt reloads it.
-                std::lock_guard lock(loadedMutex);
-                loaded.erase(pathStr);
+                std::lock_guard lock(gLoadedMutex);
+                gLoaded.erase(pathStr);
             }
         }
     }
@@ -235,6 +226,16 @@ void stopHandle(uint64 handle) {
 }
 
 } // namespace
+
+std::mutex                  gLoadedMutex;
+std::map<std::string, bool> gLoaded;
+SoundSystemBase*            gLoadedOwner = nullptr;
+
+void resetSamples() {
+    std::lock_guard lock(gLoadedMutex);
+    gLoaded.clear();
+    gLoadedOwner = nullptr;
+}
 
 void playNote(InstrumentDef const& def, int cell, int transposeOctaves, float volumeScale) {
     auto const& config = modConfig();

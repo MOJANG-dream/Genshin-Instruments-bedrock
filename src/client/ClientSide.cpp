@@ -3,6 +3,7 @@
 #ifdef LL_PLAT_C
 
 #include "client/InstrumentScreen.h"
+#include "client/NotePlayer.h"
 #include "instrument/Instruments.h"
 #include "mod/Config.h"
 #include "network/Packets.h"
@@ -50,6 +51,9 @@ public:
 };
 
 void onClientJoinLevel(ll::event::client::ClientJoinLevelEvent&) {
+    // A new level means a new sound system: nothing that was loaded before is
+    // still there, so the sample cache has to start empty.
+    resetSamples();
     // Announce that this client understands the mod's custom packets. Servers
     // only send instrument packets to clients that answered.
     net::HelloPacket hello;

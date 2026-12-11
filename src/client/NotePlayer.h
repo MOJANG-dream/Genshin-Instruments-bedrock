@@ -20,4 +20,9 @@ void releaseAllNotes();
 // Tells the server the screen was closed.
 void notifyScreenClosed();
 
+// Forgets which samples are already in the sound system. The system is torn
+// down and rebuilt around every level transition, so the very fact that a
+// name was loaded once says nothing about the next level.
+void resetSamples();
+
 } // namespace gi::client
