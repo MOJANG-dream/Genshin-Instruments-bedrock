@@ -160,7 +160,7 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
             for (int attempt = 0; attempt < 2; ++attempt) {
                 bool needLoad = true;
                 {
-                    std::lock_guard lock(loadedMutex);
+                    std::lock_guard lock(gLoadedMutex);
                     if (gLoadedOwner != sys) {
                         gLoaded.clear();
                         gLoadedOwner = sys;
