@@ -1,11 +1,13 @@
 format = 4
 id = "github.com/MOJANG-dream/Genshin-Instruments-bedrock"
-version = "0.6.0"
+version = "0.6.1"
 
 [info]
 name = "Genshin Instruments"
 description = "Play the instruments of Genshin Impact in Bedrock: Windsong Lyre, Floral Zither, Vintage Lyre, Arataki's Great and Glorious Drum, Nightwind Horn, Ukulele and Djem Djem Drum."
 tags = ["platform:levilamina", "type:mod"]
+# LeviMC / LeviLauncher show this as the package icon.
+logo = "https://raw.githubusercontent.com/MOJANG-dream/Genshin-Instruments-bedrock/main/pack_icon.png"
 
 # The default variant has an entry for each side: the server build for servers and the
 # client build for clients, so the mod is installed as "<id>" on either side.
