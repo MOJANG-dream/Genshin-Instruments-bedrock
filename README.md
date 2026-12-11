@@ -13,8 +13,9 @@ the vanilla `PlaySoundPacket` and the pack's `sound_definitions.json`, so nothin
 installed. LeviLamina mounts the bundled behaviour and resource packs straight from the mod folder —
 the items, their textures and the crafting recipes are live without enabling anything in game.
 
-**The board.** `V` opens it, `B` cycles instruments, `Tab` switches while it is open. Keys are laid
-out like the Java screen: column 1 `Z X C V B N M`, column 2 `A S D F G H J`, column 3 `Q W E R T Y U`,
+**The board.** Right-clicking an instrument item opens it; `Tab` switches instruments while it is
+open. Keys are laid out like the Java screen: column 1 `Z X C V B N M`, column 2 `A S D F G H J`,
+column 3 `Q W E R T Y U`,
 with the three clefs on the left and staff lines behind the keys. The panel is translucent, so the
 world and the HUD stay visible while playing. The drums use their own layouts — the 2 × 4 Djem Djem
 Drum and the 2 × 2 Glorious Drum — and sit lower on the screen, like the Java version.
@@ -38,8 +39,8 @@ the pack's `texts/en_US.lang` and `texts/zh_CN.lang`.
 
 ## Controls
 
-- `V` opens the default instrument, `B` cycles instruments (both rebindable in `config.json`)
-- Right-clicking an instrument item opens the same screen
+- Right-clicking an instrument item opens the screen — the item is the only way in, there are no
+  hotkeys for it
 - Grid keys: column 1 `Z X C V B N M`, column 2 `A S D F G H J`, column 3 `Q W E R T Y U`
 - `Shift` / `Alt` transpose octaves live, `Tab` switches instrument, `Esc` closes
 - Left-click a key, hold and drag for a glissando; holding a string or wind note keeps it sounding
