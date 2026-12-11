@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -194,10 +195,11 @@ uint64 playMemory(std::string const& soundName, float volume, float pitch, int l
                     loopCount,
                     /*volumeBase=*/1.0f
                 );
-                if (handle != 0) {
+                if (handle != 0 && handle != std::numeric_limits<uint64>::max()) {
                     return handle;
                 }
-                // The engine kept no such sample: forget it so the next attempt reloads it.
+                // 0 and the all-ones sentinel both mean the engine kept no such
+                // sample: forget it so the next attempt loads it again.
                 std::lock_guard lock(gLoadedMutex);
                 gLoaded.erase(pathStr);
             }

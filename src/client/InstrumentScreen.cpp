@@ -866,6 +866,10 @@ void openSceneOnClientThread(std::string instrumentId, int transposeOctaves) {
             gOverlayActive   = true;
             gOverlayGeoValid = false;
             resetInputLocked();
+            // A reopened panel runs on a fresh sound system: the cached "already
+            // loaded" flags then point at one that no longer holds the samples, and
+            // every note came back as an invalid handle (0xFFFF...).
+            resetSamples();
             diag("open: overlay panel on the HUD");
             return;
         }
@@ -910,6 +914,7 @@ void openSceneOnClientThread(std::string instrumentId, int transposeOctaves) {
         gClosing      = false;
         gOpenedAt     = std::chrono::steady_clock::now();
         resetInputLocked();
+        resetSamples();
         toPush = gScene;
     }
 
