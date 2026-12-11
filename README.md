@@ -13,9 +13,11 @@ the vanilla `PlaySoundPacket` and the pack's `sound_definitions.json`, so nothin
 installed. LeviLamina mounts the bundled behaviour and resource packs straight from the mod folder —
 the items, their textures and the crafting recipes are live without enabling anything in game.
 
-| | |
-| --- | --- |
-| ![The board](docs/preview/board.png) | **The board**<br>`V` opens it, `B` cycles instruments, `Tab` switches while it is open. Keys are laid out like the Java screen: column 1 `Z X C V B N M`, column 2 `A S D F G H J`, column 3 `Q W E R T Y U`, with the three clefs on the left. The panel is translucent, so the world and the HUD stay visible while playing.<br><br>The drums use their own layouts: the 2 × 4 Djem Djem Drum and the 2 × 2 Glorious Drum, both placed lower on the screen like the Java version. |
+**The board.** `V` opens it, `B` cycles instruments, `Tab` switches while it is open. Keys are laid
+out like the Java screen: column 1 `Z X C V B N M`, column 2 `A S D F G H J`, column 3 `Q W E R T Y U`,
+with the three clefs on the left and staff lines behind the keys. The panel is translucent, so the
+world and the HUD stay visible while playing. The drums use their own layouts — the 2 × 4 Djem Djem
+Drum and the 2 × 2 Glorious Drum — and sit lower on the screen, like the Java version.
 
 ## Instruments
 
@@ -69,25 +71,6 @@ xmake -y
 
 The output sits in `bin\genshin-instruments\`: `genshin-instruments.dll`, `manifest.json`,
 `packs\RP\genshin_instruments\` and `packs\BP\genshin_instruments\`.
-
-## Configuration
-
-`config/config.json`, written on first launch:
-
-| key | default | meaning |
-| --- | --- | --- |
-| `openKey` | `86` (`V`) | key code that opens the instrument screen |
-| `cycleKey` | `66` (`B`) | key code that cycles instruments |
-| `defaultInstrument` | `windsong_lyre` | what `V` opens |
-| `playLocally` | `true` | play notes on the client (zero latency) |
-| `relayToNearby` | `true` | relay notes to nearby players |
-| `relayToSelf` | `false` | also relay back to the player (double sound) |
-| `relayRadius` | `32` | relay radius in blocks |
-| `useStereo` | `false` | prefer the stereo takes when present |
-| `showKeyLabels` | `true` | draw the key letters on the grid |
-| `showBackground` | `true` | draw the panel background |
-| `transposeOctaves` | `0` | global transposition (-2..2) |
-| `enableDebugLog` | `false` | verbose `[gi]` logging |
 
 ## Protocol
 

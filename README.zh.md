@@ -12,9 +12,10 @@
 LeviLamina 会直接从模组目录挂载随包附带的资源包与行为包，所以物品、贴图和合成配方开箱即用，
 游戏里不需要手动启用任何包。
 
-| | |
-| --- | --- |
-| ![界面](docs/preview/board.png) | **界面**<br>`V` 打开，`B` 切换乐器，打开时按 `Tab` 也能换。键位与 Java 版一致：左列 `Z X C V B N M`、中列 `A S D F G H J`、右列 `Q W E R T Y U`，左侧是三段谱号。面板半透明，演奏时还能看见世界和 HUD。<br><br>两种鼓有自己的排布：2 × 4 的金贝鼓和 2 × 2 的盛世豪鼓，位置都比普通乐器更低，与 Java 版一致。 |
+**界面。** `V` 打开，`B` 切换乐器，打开时按 `Tab` 也能换。键位与 Java 版一致：左列
+`Z X C V B N M`、中列 `A S D F G H J`、右列 `Q W E R T Y U`，左侧是三段谱号，键后是五线谱。
+面板半透明，演奏时还能看见世界和 HUD。两种鼓有自己的排布——2 × 4 的金贝鼓和 2 × 2 的盛世豪鼓
+——位置比普通乐器更低，与 Java 版一致。
 
 ## 乐器
 
@@ -65,25 +66,6 @@ xmake -y
 
 产物位于 `bin\genshin-instruments\`：`genshin-instruments.dll`、`manifest.json`、
 `packs\RP\genshin_instruments\` 与 `packs\BP\genshin_instruments\`。
-
-## 配置
-
-`config/config.json`，首次启动时写入：
-
-| 键 | 默认值 | 含义 |
-| --- | --- | --- |
-| `openKey` | `86`（`V`） | 打开乐器界面的按键码 |
-| `cycleKey` | `66`（`B`） | 切换乐器的按键码 |
-| `defaultInstrument` | `windsong_lyre` | `V` 默认打开的乐器 |
-| `playLocally` | `true` | 本机直接播放（零延迟） |
-| `relayToNearby` | `true` | 转发给附近玩家 |
-| `relayToSelf` | `false` | 也转发回自己（双声） |
-| `relayRadius` | `32` | 转发半径（格） |
-| `useStereo` | `false` | 优先使用立体声采样 |
-| `showKeyLabels` | `true` | 在格子上绘制键位字母 |
-| `showBackground` | `true` | 绘制面板背景 |
-| `transposeOctaves` | `0` | 全局移调（-2..2） |
-| `enableDebugLog` | `false` | 输出 `[gi]` 调试日志 |
 
 ## 协议
 
