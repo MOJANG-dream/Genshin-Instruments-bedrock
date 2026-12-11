@@ -54,6 +54,12 @@
 #include "mc/deps/input/RectangleArea.h"
 #include "mc/deps/minecraft_renderer/objects/FrameRenderObject.h"
 
+// Foreground detection for the "keys go silent after alt-tabbing" fix.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
 #include <algorithm>
 #include <bitset>
 #include <cctype>
@@ -258,6 +264,42 @@ int   gLastMouseCell{-1}; // suppresses repeats while dragging
 float gInvScale{1.f};     // window pixels -> GUI units
 
 bool gShiftHeld{false}, gAltHeld{false};
+
+// Losing the window eats the key-up events, so a key held while the player alt-tabs
+// stayed marked as down and its next press was swallowed as a "repeat". The held
+// state is dropped both when the game window loses the foreground and when it gets
+// it back, which also covers builds that stop rendering while unfocused.
+bool gHadFocus{false};
+
+bool gameWindowFocused() {
+    HWND const foreground = ::GetForegroundWindow();
+    if (!foreground) {
+        return false;
+    }
+    DWORD pid = 0;
+    ::GetWindowThreadProcessId(foreground, &pid);
+    return pid == ::GetCurrentProcessId();
+}
+
+void dropHeldLocked() {
+    gKeyDown.reset();
+    gSwallowedDown.reset();
+    gPressed.reset();
+    gHover         = -1;
+    gLastMouseCell = -1;
+    gLeftDown      = false;
+    gCursorValid   = false;
+    gShiftHeld     = false;
+    gAltHeld       = false;
+}
+
+void syncFocusLocked() {
+    bool const focused = gameWindowFocused();
+    if (!focused || !gHadFocus) {
+        dropHeldLocked();
+    }
+    gHadFocus = focused;
+}
 
 // Notes queued by the input thread; the sound engine runs on the render thread.
 struct NoteEvent {
@@ -932,6 +974,7 @@ bool InstrumentScreen::install() {
         if (gClient) {
             gInvScale = gClient->getGuiData()->mInvGuiScale;
         }
+        syncFocusLocked();
         consumeInputLocked(event.screenView());
         if (gScene) {
             renderPanel(event.uiRenderContext(), event.screenView());
@@ -972,6 +1015,7 @@ bool InstrumentScreen::install() {
             gOverlayGeo      = computeGeometry(event.screenView(), currentDefLocked());
             gOverlayGeoValid = true;
             gSeen            = true;
+            syncFocusLocked();
             consumeInputLocked(event.screenView());
             renderPanel(event.uiRenderContext(), event.screenView());
             if (gCursorValid) {
